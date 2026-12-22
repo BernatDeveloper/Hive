@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { usePushSync } from '../push/usePushSync'
 import './dashboard.css'
 import { leaveRoom, switchRoom, holdWrites, clearQueue, usePresence } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
@@ -97,6 +98,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
 
   const { colors, cssVars, roomWithColors } = useRoomStyle(room, onUpdateRoom)
   const presence = usePresence()
+  usePushSync(room.name)
   const onlineCount = presence.filter(p => p.online).length
   const cal = useEvents(room.name, initialEvents)
   const lists = useLists(room.name, initialLists, initialListItems)

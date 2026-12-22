@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client'
 import { getIdentity, getDeviceId } from '../features/identity/identity'
+import { setPushWanted } from '../features/push/pushState'
 import { getCurrentSubscription } from '../push'
 import { parseSavedRooms, upsertRoom, removeRoom, toRemembered, wasReplaced } from './session'
 import type { RememberedRoom, SavedRooms } from './session'
@@ -59,6 +60,7 @@ export function leaveRoom(name: string) {
   const room = latestCredentials(name)
   const token = room && 'token' in room ? room.token : undefined
   forgetRoom(name)
+  setPushWanted(name, false)
   // Con el endpoint, el servidor deja de avisar de esta sala a este dispositivo.
   getCurrentSubscription()
     .catch(() => null)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { effectiveStart, reminderPayload } from './reminders.js'
+import { effectiveStart, reminderPayload, reminderState, deliver, pushTransport } from './reminders.js'
 
 test('effectiveStart: evento de día completo dispara a las 09:00 de la zona de la sala', () => {
   const ev = { start: '2026-01-15' }
@@ -14,22 +14,62 @@ test('effectiveStart: evento de día completo usa la zona de la sala, no la de o
   assert.notEqual(canary, sydney)
 })
 
-test('effectiveStart: evento con hora reinterpreta esos dígitos como hora de pared en la zona de la sala', () => {
-  // El modelo (docs/historial/MEJORAS-2.md, Fase 8.1) es "hora de pared, sin instante fijo":
-  // el mismo string "20:00" dispara a las 20:00 de la zona configurada,
-  // cambie la que cambie — por eso aquí se ignora la "Z" original.
-  const ev = { start: '2026-01-15T20:00:00.000Z' }
-  assert.equal(effectiveStart(ev, 'Atlantic/Canary'), Date.UTC(2026, 0, 15, 20, 0))
+test('effectiveStart: un evento con hora es un instante UTC, sea cual sea la zona de la sala', () => {
+  // Las 20:00 de Madrid en invierno se guardan como 19:00Z.
+  const ev = { start: '2026-01-15T19:00:00.000Z' }
+  assert.equal(effectiveStart(ev, 'Europe/Madrid'), Date.UTC(2026, 0, 15, 19, 0))
+  assert.equal(effectiveStart(ev, 'Australia/Sydney'), Date.UTC(2026, 0, 15, 19, 0))
 })
 
-test('effectiveStart: cambiar la zona de la sala recalcula el instante para el mismo evento', () => {
-  const ev = { start: '2026-01-15T20:00:00.000Z' }
-  const madrid = effectiveStart(ev, 'Europe/Madrid')
-  const sydney = effectiveStart(ev, 'Australia/Sydney')
-  assert.notEqual(madrid, sydney)
+test('effectiveStart: en verano tampoco se desplaza', () => {
+  assert.equal(effectiveStart({ start: '2026-07-15T18:00:00.000Z' }, 'Europe/Madrid'), Date.UTC(2026, 6, 15, 18, 0))
 })
 
-test('reminderPayload: el aviso dice de qué sala es', () => {
-  const payload = reminderPayload({ id: 'e1', room: 'familia', title: 'Cena', reminder_offset: 60 })
-  assert.deepEqual(payload, { title: 'Cena', body: 'Empieza en 1 hora(s) · familia', url: '/', eventId: 'e1' })
+test('effectiveStart: hora sin indicador de zona (datos antiguos) = hora de pared de la sala', () => {
+  assert.equal(effectiveStart({ start: '2026-01-15T20:00' }, 'Europe/Madrid'), Date.UTC(2026, 0, 15, 19, 0))
+})
+
+const START = Date.UTC(2026, 0, 15, 19, 0)
+const MIN = 60_000
+
+test('reminderState: espera, envía a su hora y caduca pasado el comienzo', () => {
+  assert.equal(reminderState(START, 30, START - 31 * MIN), 'pending')
+  assert.equal(reminderState(START, 30, START - 30 * MIN), 'due')
+  assert.equal(reminderState(START, 30, START + 10 * MIN), 'due')     // servidor caído un rato
+  assert.equal(reminderState(START, 30, START + 16 * MIN), 'expired') // ya no sirve de nada
+})
+
+test('reminderPayload: dice lo que falta de verdad y de qué sala es', () => {
+  const ev = { id: 'e1', room: 'familia', title: 'Cena' }
+  const body = left => reminderPayload(ev, START, START - left).body
+  assert.equal(body(5 * MIN - 10_000), 'Empieza en 5 minutos · familia')
+  assert.equal(body(MIN), 'Empieza en 1 minuto · familia')
+  assert.equal(body(60 * MIN), 'Empieza en 1 h · familia')
+  assert.equal(body(90 * MIN), 'Empieza en 1 h 30 min · familia')
+  assert.equal(body(1440 * MIN), 'Es dentro de 1 día · familia')
+  assert.equal(body(2880 * MIN), 'Es dentro de 2 días · familia')
+  assert.equal(body(-MIN), 'Empieza ahora · familia')
+  assert.deepEqual(reminderPayload(ev, START, START), { title: 'Cena', body: 'Empieza ahora · familia', url: '/', eventId: 'e1' })
+})
+
+const failure = statusCode => Object.assign(new Error('x'), { statusCode })
+const SUB = { endpoint: 'e', p256dh: 'k', auth: 'a' }
+
+test('deliver: pide prioridad alta y caducidad, y reintenta los fallos pasajeros', async () => {
+  const calls = []
+  pushTransport.send = async (_sub, _body, options) => {
+    calls.push(options)
+    if (calls.length < 3) throw failure(503)
+  }
+  assert.deepEqual(await deliver(SUB, {}, { ttl: 900, delays: [0, 0] }), { ok: true })
+  assert.equal(calls.length, 3)
+  assert.equal(calls[0].urgency, 'high')
+  assert.equal(calls[0].TTL, 900)
+})
+
+test('deliver: un rechazo definitivo no se reintenta', async () => {
+  let calls = 0
+  pushTransport.send = async () => { calls++; throw failure(403) }
+  assert.deepEqual(await deliver(SUB, {}, { ttl: 900, delays: [0, 0] }), { ok: false, status: 403 })
+  assert.equal(calls, 1)
 })
