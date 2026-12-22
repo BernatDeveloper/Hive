@@ -13,7 +13,7 @@ interface Props {
   onClose: () => void
   // Sin ellas, el servidor aún no sabe eliminar personas.
   onDelete?: (id: string) => Promise<SaveResult>
-  blockerOf: (id: string) => string | null
+  blockerOf: (person: ExpensePerson) => string | null
 }
 
 // Personas del reparto. No son los dispositivos de la sala: aquí se apunta a
@@ -69,7 +69,7 @@ export default function PeopleModal({ people, onAdd, onUpdate, onClose, onDelete
 
         <ul className="expense-people">
           {people.map(p => {
-            const blocker = onDelete ? blockerOf(p.id) : null
+            const blocker = onDelete ? blockerOf(p) : null
             return (
             <li key={p.id} className={p.archived ? 'is-archived' : ''}>
               <span className="expense-avatar" style={{ background: p.color ?? 'var(--primary)', color: p.color ? readableTextColor(p.color) : 'var(--primary-text)' }}>

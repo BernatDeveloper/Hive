@@ -45,19 +45,25 @@ describe('cuentas', () => {
 describe('eliminar personas', () => {
   const account = (person_ids: string[]) => ({ id: 'a', room: 'r', name: 'A', closed: false, person_ids, created_at: '' })
   const list = [expense('a', 1000, 'ana', ['luis'])]
+  const who = (id: string) => ({ id, name: id })
 
   it('quien paga o tiene parte no se puede', () => {
-    expect(deleteBlocker('ana', list, [], [])).not.toBeNull()
-    expect(deleteBlocker('luis', list, [], [])).not.toBeNull()
+    expect(deleteBlocker(who('ana'), [], list, [], [])).not.toBeNull()
+    expect(deleteBlocker(who('luis'), [], list, [], [])).not.toBeNull()
   })
 
   it('tampoco en un gasto que se repite o sola en una cuenta', () => {
     const recurrence = { paid_by: 'eva', shares: [] } as unknown as ExpenseRecurrence
-    expect(deleteBlocker('eva', [], [recurrence], [])).not.toBeNull()
-    expect(deleteBlocker('pau', [], [], [account(['pau'])])).not.toBeNull()
+    expect(deleteBlocker(who('eva'), [], [], [recurrence], [])).not.toBeNull()
+    expect(deleteBlocker(who('pau'), [], [], [], [account(['pau'])])).not.toBeNull()
   })
 
   it('sin nada colgando sí, aunque esté en una cuenta con más gente', () => {
-    expect(deleteBlocker('pau', list, [], [account(['ana', 'pau'])])).toBeNull()
+    expect(deleteBlocker(who('pau'), [], list, [], [account(['ana', 'pau'])])).toBeNull()
+  })
+
+  it('quien está en la sala tampoco, salvo "Invitado"', () => {
+    expect(deleteBlocker({ id: '1', name: 'Pau' }, [{ name: ' pau ' }], [], [], [])).not.toBeNull()
+    expect(deleteBlocker({ id: '2', name: 'Invitado' }, [{ name: 'Invitado' }], [], [], [])).toBeNull()
   })
 })
