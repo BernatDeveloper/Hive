@@ -345,7 +345,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
               </button>
             )}
             {pushMessage && (
-              <p className="settings-notify-denied" role="status" style={pushMessage.error ? undefined : { color: 'var(--muted)' }}>
+              <p className="settings-notify-denied" role="status" style={pushMessage.error ? undefined : { color: 'var(--muted)', background: 'var(--surface-2)' }}>
                 {pushMessage.text}
               </p>
             )}
