@@ -15,6 +15,7 @@ import { findDuplicate } from '../bookmarks/bookmarkUtils'
 import type { SharedLink } from '../bookmarks/shareTarget'
 import RoomSettings from '../settings/RoomSettings'
 import GlobalSearch from '../search/GlobalSearch'
+import InviteDialog from '../invite/InviteDialog'
 import { useRoomStyle } from '../settings/useRoomStyle'
 import { useEvents } from '../calendar/useEvents'
 import { useLists } from '../lists/useLists'
@@ -63,11 +64,21 @@ const IconSearch = () => (
   </svg>
 )
 
+const IconInvite = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+    <circle cx="8.5" cy="7" r="4"/>
+    <line x1="20" y1="8" x2="20" y2="14"/>
+    <line x1="23" y1="11" x2="17" y2="11"/>
+  </svg>
+)
+
 export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, sharedLink, onSharedHandled, onLeave, onUpdateRoom }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [showPeople, setShowPeople] = useState(false)
+  const [showInvite, setShowInvite] = useState(false)
   const peopleRef = useRef<HTMLDivElement>(null)
 
   // Navegación desde la búsqueda global: cada módulo consume su "pedido" en
@@ -213,6 +224,9 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
         </div>
 
         <div className="dashboard-header-right">
+          <button className="btn-ghost btn-icon" onClick={() => setShowInvite(true)} aria-label="Invitar">
+            <IconInvite />
+          </button>
           <button className="btn-ghost btn-icon" onClick={() => setShowSearch(true)} aria-label="Buscar">
             <IconSearch />
           </button>
@@ -289,6 +303,8 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       {showSettings && (
         <RoomSettings room={roomWithColors} events={cal.events} onClose={() => setShowSettings(false)} onLeave={leave} />
       )}
+
+      {showInvite && <InviteDialog room={room.name} onClose={() => setShowInvite(false)} />}
 
       {sharedLink && (
         <ShareLinkDialog

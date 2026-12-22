@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './auth.css'
-import { socket, rememberRoom, forgetRoom, awaitAuthResponse, buildJoinPayload } from '../../socket'
+import { socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
 import HomeScreen from './HomeScreen'
 import CreateRoomForm from './CreateRoomForm'
@@ -13,6 +13,8 @@ interface Props {
   onEnter: (room: Room, events: Event[], lists: List[], listItems: ListItem[], notes: Note[], bookmarks: Bookmark[]) => void
   notice?: string | null
   noticeTone?: 'error' | 'info'
+  // Sala de un enlace de invitación: se entra directo a "Unirse".
+  invitedRoom?: string | null
 }
 
 type Mode = 'home' | 'identity' | 'create' | 'join'
@@ -26,14 +28,17 @@ interface AccessGranted {
   bookmarks: Bookmark[]
 }
 
-export default function RoomEntry({ onEnter, notice, noticeTone }: Props) {
-  const [mode, setMode] = useState<Mode>('home')
+export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: Props) {
+  const [mode, setMode] = useState<Mode>(() => {
+    if (!invitedRoom) return 'home'
+    return hasIdentity() ? 'join' : 'identity'
+  })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const cancelRef = useRef<(() => void) | null>(null)
   // A qué pantalla ir tras dar de alta la identidad (solo se pregunta la
   // primera vez, antes de crear o unirse a una sala).
-  const pendingModeRef = useRef<'create' | 'join'>('create')
+  const pendingModeRef = useRef<'create' | 'join'>(invitedRoom ? 'join' : 'create')
 
   // Al desmontar (o cambiar de pantalla) se abortan los listeners pendientes.
   useEffect(() => () => cancelRef.current?.(), [])
@@ -90,7 +95,12 @@ export default function RoomEntry({ onEnter, notice, noticeTone }: Props) {
 
     cancelRef.current = awaitAuthResponse({
       'access-granted': (payload) => enter(name, password, payload as AccessGranted),
-      'access-denied': (msg) => { forgetRoom(); fail(msg as string) },
+      'access-denied': (msg) => {
+        // Solo se olvida la sala que acaba de fallar: equivocarse de contraseña
+        // al llegar por una invitación no debe borrar otra sala recordada.
+        if (getStoredRoom()?.name === name) forgetRoom()
+        fail(msg as string)
+      },
     }, fail)
     socket.emit('join-room', buildJoinPayload(name, password))
   }
@@ -116,6 +126,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone }: Props) {
 
   return (
     <JoinRoomForm
+      initialName={invitedRoom ?? ''}
       onBack={() => goTo('home')}
       onSubmit={handleJoin}
       error={error}
