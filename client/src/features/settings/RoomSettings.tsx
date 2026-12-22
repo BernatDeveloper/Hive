@@ -13,6 +13,9 @@ import ColorPickerPopover from '../../shared/ColorPickerPopover'
 import type { ColorOption } from '../../shared/ColorPickerPopover'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import SelectPopover from '../../shared/SelectPopover'
+import DiscardDialog from '../../shared/DiscardDialog'
+import { useDiscardGuard } from '../../shared/useDiscardGuard'
+import { hasChanges } from '../../shared/hasChanges'
 
 const IDENTITY_COLOR_OPTIONS: ColorOption[] = IDENTITY_COLORS.map(c => ({ value: c, name: IDENTITY_COLOR_NAMES[c] ?? c }))
 
@@ -81,7 +84,6 @@ const TIMEZONES: string[] = (() => {
 const TIMEZONE_OPTIONS = TIMEZONES.map(tz => ({ value: tz, label: tz }))
 
 export default function RoomSettings({ room, events, onClose, onLeave }: Props) {
-  const sheetRef = useSwipeToDismiss(onClose)
   const [colors, setColors] = useState({
     primary_color: room.primary_color ?? PRESETS.light.primary_color,
     background_color: room.background_color ?? PRESETS.light.background_color,
@@ -95,6 +97,12 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
   const [identityName, setIdentityName] = useState(currentIdentity.name)
   const [identityColor, setIdentityColor] = useState(currentIdentity.color)
   const [onlyThisRoom, setOnlyThisRoom] = useState(getRoomOverride(room.name) !== null)
+
+  // Los avisos no cuentan: se aplican al momento, sin Guardar.
+  const form = { ...colors, timezone, identityName, identityColor, onlyThisRoom }
+  const [initialForm] = useState(form)
+  const guard = useDiscardGuard(hasChanges(initialForm, form), onClose)
+  const sheetRef = useSwipeToDismiss(onClose, guard.holdBack)
 
   function change(key: keyof typeof colors, value: string) {
     setColors(prev => ({ ...prev, [key]: value }))
@@ -160,158 +168,161 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal settings-modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
-        <div className="modal-drag-handle" />
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
-        <h3>Ajustes de sala — {room.name}</h3>
+    <>
+      <div className="modal-overlay" onClick={guard.requestClose}>
+        <div className="modal settings-modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+          <div className="modal-drag-handle" />
+          <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Cerrar">×</button>
+          <h3>Ajustes de sala — {room.name}</h3>
 
-        <div className="settings-section">
-          <span className="settings-presets-label">Colores de la sala</span>
-          <div className="settings-presets-btns" style={{ marginTop: '0.55rem' }}>
-            <button className="settings-preset-btn" onClick={() => applyPreset('light')}>
-              <span className="preset-swatch preset-swatch--light" />
-              Claro
-            </button>
-            <button className="settings-preset-btn" onClick={() => applyPreset('dark')}>
-              <span className="preset-swatch preset-swatch--dark" />
-              Oscuro
-            </button>
-          </div>
-          <div className="room-colors-list">
-            {([
-              ['primary_color', 'Color primario'],
-              ['background_color', 'Fondo'],
-              ['text_color', 'Texto'],
-              ['sidebar_color', 'Superficie'],
-            ] as const).map(([key, label]) => (
-              <label key={key} className="room-color-row">
-                <span className="room-color-donut" style={{ borderColor: colors[key] }} aria-hidden="true" />
-                <input
-                  type="color"
-                  className="room-color-input"
-                  value={colors[key]}
-                  onChange={e => change(key, e.target.value)}
-                  aria-label={label}
-                />
-                <span className="room-color-text">
-                  <span className="room-color-name">{label}</span>
-                  <span className="room-color-hex">{colors[key].toUpperCase()}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="settings-section">
-          <span className="settings-presets-label">Zona horaria de la sala</span>
-          <div style={{ marginTop: '0.45rem' }}>
-            <SelectPopover
-              options={TIMEZONE_OPTIONS}
-              value={timezone}
-              onChange={setTimezone}
-              triggerLabel="Zona horaria de la sala"
-              searchable
-              searchPlaceholder="Buscar zona horaria…"
-            />
-          </div>
-          <p className="settings-notify-text" style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '0.4rem' }}>
-            Gobierna a qué hora llegan los avisos de recordatorio — no cambia cómo se ven las horas en el calendario.
-          </p>
-        </div>
-
-        <div className="settings-section">
-          <span className="settings-presets-label">Tu identidad</span>
-          <p className="settings-notify-text" style={{ fontSize: '0.76rem', color: 'var(--muted)', margin: '0.35rem 0 0.65rem' }}>
-            Nombre y color con los que te ven las demás personas de la sala — no es una cuenta, solo para identificarte.
-          </p>
-          <input
-            type="text"
-            value={identityName}
-            onChange={e => setIdentityName(e.target.value)}
-            placeholder="Tu nombre"
-            maxLength={40}
-          />
-          <div style={{ marginTop: '0.6rem' }}>
-            <ColorPickerPopover
-              options={IDENTITY_COLOR_OPTIONS}
-              value={identityColor}
-              onChange={c => setIdentityColor(c ?? IDENTITY_COLORS[0])}
-              triggerLabel="Elegir tu color"
-            />
-          </div>
-          <div className="settings-notify-row" style={{ marginTop: '0.7rem' }}>
-            <div className="settings-notify-text">
-              <strong>Solo en esta sala</strong>
-              <p>Si lo desactivas, este nombre y color se usan en todas tus salas.</p>
+          <div className="settings-section">
+            <span className="settings-presets-label">Colores de la sala</span>
+            <div className="settings-presets-btns" style={{ marginTop: '0.55rem' }}>
+              <button className="settings-preset-btn" onClick={() => applyPreset('light')}>
+                <span className="preset-swatch preset-swatch--light" />
+                Claro
+              </button>
+              <button className="settings-preset-btn" onClick={() => applyPreset('dark')}>
+                <span className="preset-swatch preset-swatch--dark" />
+                Oscuro
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={onlyThisRoom}
-              className={`toggle-switch${onlyThisRoom ? ' toggle-switch--on' : ''}`}
-              onClick={() => setOnlyThisRoom(v => !v)}
-              aria-label="Usar esta identidad solo en esta sala"
-            >
-              <span className="toggle-switch-thumb" />
-            </button>
-          </div>
-        </div>
-
-        <div className="settings-section">
-          <div className="settings-notify-row">
-            <div className="settings-notify-text">
-              <strong>Avisos en este dispositivo</strong>
-              <p>Recibe un aviso cuando un evento esté a punto de empezar, aunque la app esté cerrada.</p>
+            <div className="room-colors-list">
+              {([
+                ['primary_color', 'Color primario'],
+                ['background_color', 'Fondo'],
+                ['text_color', 'Texto'],
+                ['sidebar_color', 'Superficie'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="room-color-row">
+                  <span className="room-color-donut" style={{ borderColor: colors[key] }} aria-hidden="true" />
+                  <input
+                    type="color"
+                    className="room-color-input"
+                    value={colors[key]}
+                    onChange={e => change(key, e.target.value)}
+                    aria-label={label}
+                  />
+                  <span className="room-color-text">
+                    <span className="room-color-name">{label}</span>
+                    <span className="room-color-hex">{colors[key].toUpperCase()}</span>
+                  </span>
+                </label>
+              ))}
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={pushEnabled}
-              className={`toggle-switch${pushEnabled ? ' toggle-switch--on' : ''}`}
-              onClick={togglePush}
-              disabled={pushLoading || pushDenied}
-              aria-label="Activar avisos en este dispositivo"
-            >
-              <span className="toggle-switch-thumb" />
-            </button>
           </div>
-          {pushDenied && (
-            <p className="settings-notify-denied">
-              Bloqueaste las notificaciones para este sitio. Actívalas desde los ajustes del navegador para recibir avisos.
+
+          <div className="settings-section">
+            <span className="settings-presets-label">Zona horaria de la sala</span>
+            <div style={{ marginTop: '0.45rem' }}>
+              <SelectPopover
+                options={TIMEZONE_OPTIONS}
+                value={timezone}
+                onChange={setTimezone}
+                triggerLabel="Zona horaria de la sala"
+                searchable
+                searchPlaceholder="Buscar zona horaria…"
+              />
+            </div>
+            <p className="settings-notify-text" style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '0.4rem' }}>
+              Gobierna a qué hora llegan los avisos de recordatorio — no cambia cómo se ven las horas en el calendario.
             </p>
-          )}
-        </div>
+          </div>
 
-        <div className="settings-list">
-          <button
-            type="button"
-            className="settings-row"
-            onClick={() => downloadICS(events, room.name)}
-            disabled={events.length === 0}
-          >
-            <span>Exportar calendario (.ics)</span>
-            <IconDownload />
-          </button>
-          <button type="button" className="settings-row" onClick={() => applyPreset('light')}>
-            <span>Restablecer colores</span>
-            <IconRefresh />
-          </button>
-          <a className="settings-row" href="/privacidad" target="_blank" rel="noopener noreferrer">
-            <span>Política de privacidad</span>
-            <IconExternal />
-          </a>
-          <button type="button" className="settings-row settings-row--danger" onClick={onLeave}>
-            <span>Salir de la sala</span>
-            <IconLogOut />
-          </button>
-        </div>
+          <div className="settings-section">
+            <span className="settings-presets-label">Tu identidad</span>
+            <p className="settings-notify-text" style={{ fontSize: '0.76rem', color: 'var(--muted)', margin: '0.35rem 0 0.65rem' }}>
+              Nombre y color con los que te ven las demás personas de la sala — no es una cuenta, solo para identificarte.
+            </p>
+            <input
+              type="text"
+              value={identityName}
+              onChange={e => setIdentityName(e.target.value)}
+              placeholder="Tu nombre"
+              maxLength={40}
+            />
+            <div style={{ marginTop: '0.6rem' }}>
+              <ColorPickerPopover
+                options={IDENTITY_COLOR_OPTIONS}
+                value={identityColor}
+                onChange={c => setIdentityColor(c ?? IDENTITY_COLORS[0])}
+                triggerLabel="Elegir tu color"
+              />
+            </div>
+            <div className="settings-notify-row" style={{ marginTop: '0.7rem' }}>
+              <div className="settings-notify-text">
+                <strong>Solo en esta sala</strong>
+                <p>Si lo desactivas, este nombre y color se usan en todas tus salas.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={onlyThisRoom}
+                className={`toggle-switch${onlyThisRoom ? ' toggle-switch--on' : ''}`}
+                onClick={() => setOnlyThisRoom(v => !v)}
+                aria-label="Usar esta identidad solo en esta sala"
+              >
+                <span className="toggle-switch-thumb" />
+              </button>
+            </div>
+          </div>
 
-        <div className="modal-actions">
-          <button className="btn-secondary" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary" onClick={save}>Guardar</button>
+          <div className="settings-section">
+            <div className="settings-notify-row">
+              <div className="settings-notify-text">
+                <strong>Avisos en este dispositivo</strong>
+                <p>Recibe un aviso cuando un evento esté a punto de empezar, aunque la app esté cerrada.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pushEnabled}
+                className={`toggle-switch${pushEnabled ? ' toggle-switch--on' : ''}`}
+                onClick={togglePush}
+                disabled={pushLoading || pushDenied}
+                aria-label="Activar avisos en este dispositivo"
+              >
+                <span className="toggle-switch-thumb" />
+              </button>
+            </div>
+            {pushDenied && (
+              <p className="settings-notify-denied">
+                Bloqueaste las notificaciones para este sitio. Actívalas desde los ajustes del navegador para recibir avisos.
+              </p>
+            )}
+          </div>
+
+          <div className="settings-list">
+            <button
+              type="button"
+              className="settings-row"
+              onClick={() => downloadICS(events, room.name)}
+              disabled={events.length === 0}
+            >
+              <span>Exportar calendario (.ics)</span>
+              <IconDownload />
+            </button>
+            <button type="button" className="settings-row" onClick={() => applyPreset('light')}>
+              <span>Restablecer colores</span>
+              <IconRefresh />
+            </button>
+            <a className="settings-row" href="/privacidad" target="_blank" rel="noopener noreferrer">
+              <span>Política de privacidad</span>
+              <IconExternal />
+            </a>
+            <button type="button" className="settings-row settings-row--danger" onClick={onLeave}>
+              <span>Salir de la sala</span>
+              <IconLogOut />
+            </button>
+          </div>
+
+          <div className="modal-actions">
+            <button className="btn-secondary" onClick={onClose}>Cancelar</button>
+            <button className="btn-primary" onClick={save}>Guardar</button>
+          </div>
         </div>
       </div>
-    </div>
+      {guard.confirming && <DiscardDialog onKeepEditing={guard.keepEditing} onDiscard={guard.discard} />}
+    </>
   )
 }

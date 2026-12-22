@@ -8,6 +8,9 @@ import type { ColorOption } from '../../shared/ColorPickerPopover'
 import { EVENT_COLORS } from './eventColors'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import SelectPopover from '../../shared/SelectPopover'
+import DiscardDialog from '../../shared/DiscardDialog'
+import { useDiscardGuard } from '../../shared/useDiscardGuard'
+import { hasChanges } from '../../shared/hasChanges'
 import {
   todayDateStr, addDaysToDateStr, isoToLocalDate, isoToLocalTime,
   dayOfWeekName, formatDateShort, buildEventDates,
@@ -93,7 +96,6 @@ function DateField({ type, value, onChange }: { type: 'date' | 'month'; value: s
 export default function EventModal({ event, start, end, onSave, onDelete, onClose }: Props) {
   const isEdit = !!event?.id
   const isSeries = !!event?.recurrence_id
-  const sheetRef = useSwipeToDismiss(onClose)
 
   const [title, setTitle] = useState(event?.title ?? '')
   // Solo se activan al intentar guardar sin arreglar el problema — se
@@ -126,6 +128,17 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   const [startTime, setStartTime] = useState(hasExistingTime ? isoToLocalTime(rawStart) : '09:00')
   const [endTime,   setEndTime]   = useState(hasExistingTime ? isoToLocalTime(rawEnd || rawStart) : '10:00')
   const [showTime,  setShowTime]  = useState(hasExistingTime)
+
+  // Lo que se perdería al cerrar. `scope` no cuenta: no es contenido, y la
+  // hora solo cuando está activada.
+  const form = {
+    title: title.trim(), description: description.trim(), color, recurrence, reminderOffset,
+    startDate, endDate, showTime,
+    startTime: showTime ? startTime : '', endTime: showTime ? endTime : '',
+  }
+  const [initialForm] = useState(form)
+  const guard = useDiscardGuard(hasChanges(initialForm, form), onClose)
+  const sheetRef = useSwipeToDismiss(onClose, guard.holdBack)
 
   const isRecurring  = !isEdit && recurrence !== 'none'
   const isMonthBased = recurrence === 'monthly-first' || recurrence === 'monthly-last'
@@ -200,189 +213,192 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   const colorOptions: ColorOption[] = [{ value: null, name: 'Por defecto' }, ...EVENT_COLORS]
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
-        <div className="modal-drag-handle" />
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
-        <h3>{isEdit ? 'Editar evento' : 'Nuevo evento'}</h3>
+    <>
+      <div className="modal-overlay" onClick={guard.requestClose}>
+        <div className="modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+          <div className="modal-drag-handle" />
+          <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Cerrar">×</button>
+          <h3>{isEdit ? 'Editar evento' : 'Nuevo evento'}</h3>
 
-        {isEdit && event?.last_editor_name && (
-          <p className="event-attribution">
-            Editado por <strong>{event.last_editor_name}</strong>
-            {event.updated_at && <> · {formatRelativeTime(event.updated_at)}</>}
-          </p>
-        )}
-
-        {/* Color */}
-        <ColorPickerPopover
-          options={colorOptions}
-          value={color}
-          onChange={setColor}
-          triggerLabel="Elegir color del evento"
-        />
-
-        {/* Title */}
-        <input
-          placeholder="Título *"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          className={showTitleError ? 'input-error' : undefined}
-          aria-invalid={showTitleError}
-          autoFocus
-        />
-        {showTitleError && <p className="field-error">El título es obligatorio.</p>}
-
-        {/* Date / recurrence section */}
-        {isSeries ? (
-          <div className="event-series-notice">
-            <div className="event-series-head">
-              🔄 <strong>{event?.recurrence_rule ? RECURRENCE_LABELS[event.recurrence_rule] : 'Serie'}</strong>
-            </div>
-            <small>Aplicar cambios a:</small>
-            <div className="event-scope">
-              {SCOPE_OPTIONS.map(opt => (
-                <label key={opt.value} className={`event-scope-opt${scope === opt.value ? ' event-scope-opt--on' : ''}`}>
-                  <input
-                    type="radio"
-                    name="event-scope"
-                    checked={scope === opt.value}
-                    onChange={() => setScope(opt.value)}
-                  />
-                  {opt.label}
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Recurrence toggle — only when creating */}
-            {!isEdit && (
-              <>
-                <div className="modal-toggle-row">
-                  <label>Repetición</label>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={recurrenceOn}
-                    className={`toggle-switch${recurrenceOn ? ' toggle-switch--on' : ''}`}
-                    onClick={toggleRecurrence}
-                    aria-label="Activar repetición"
-                  >
-                    <span className="toggle-switch-thumb" />
-                  </button>
-                </div>
-                {recurrenceOn && (
-                  <div className="recurrence-grid">
-                    {REC_ENTRIES.filter(([key]) => key !== 'none').map(([key, opt]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className={`rec-opt${recurrence === key ? ' rec-opt--on' : ''}`}
-                        onClick={() => setRecurrence(key)}
-                      >
-                        <span className="rec-opt-label">{opt.label}</span>
-                        {opt.sub && <span className="rec-opt-sub">{opt.sub}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* Date fields */}
-            {isRecurring ? (
-              /* Recurring: single date or month picker */
-              isMonthBased ? (
-                <>
-                  <label>Mes de inicio</label>
-                  <DateField
-                    type="month"
-                    value={startDate.slice(0, 7)}
-                    onChange={v => setStartDate(v + '-01')}
-                  />
-                </>
-              ) : (
-                <>
-                  <label>
-                    {recurrence === 'annual'  ? 'Día y mes' :
-                     recurrence === 'monthly' ? 'Día del mes' :
-                                                'Fecha de inicio'}
-                  </label>
-                  <DateField type="date" value={startDate} onChange={setStartDate} />
-                </>
-              )
-            ) : (
-              /* Single event: start + end dates */
-              <>
-                <label>Fecha inicio</label>
-                <DateField type="date" value={startDate} onChange={setStartDate} />
-                <label>Fecha fin</label>
-                <DateField type="date" value={endDate} onChange={setEndDate} />
-              </>
-            )}
-
-            {/* Time toggle + time inputs */}
-            <button
-              type="button"
-              className="time-toggle"
-              onClick={() => setShowTime(v => !v)}
-            >
-              {showTime ? '✕ Quitar hora' : '+ Añadir hora'}
-            </button>
-
-            {showTime && (
-              <>
-                <div className="recur-time-row">
-                  <div className="recur-time-field">
-                    <label>De</label>
-                    <TimeSelect label="De" value={startTime} onChange={setStartTime} />
-                  </div>
-                  <div className="recur-time-field">
-                    <label>A</label>
-                    <TimeSelect label="A" value={endTime} onChange={setEndTime} />
-                  </div>
-                </div>
-                {showTimeError && <p className="field-error">La hora de fin debe ser posterior a la de inicio.</p>}
-              </>
-            )}
-
-            {/* Recurrence hint */}
-            {isRecurring && hint && <p className="recur-hint">{hint}</p>}
-          </>
-        )}
-
-        {/* Reminder */}
-        <label>Recordatorio</label>
-        <SelectPopover
-          options={REMINDER_OPTIONS}
-          value={reminderOffset}
-          onChange={setReminderOffset}
-          triggerLabel="Recordatorio"
-        />
-
-        {/* Description */}
-        <textarea
-          placeholder="Descripción (opcional)"
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          rows={3}
-        />
-
-        <div className="modal-actions modal-actions--stacked">
-          <button className="btn-primary" onClick={save}>Guardar</button>
-          {isEdit && (
-            <button
-              className="btn-danger"
-              onClick={() => onDelete(event!.id!, isSeries ? scope : undefined)}
-            >
-              {isSeries
-                ? (scope === 'single' ? 'Eliminar este' : scope === 'future' ? 'Eliminar estos' : 'Eliminar serie')
-                : 'Eliminar'}
-            </button>
+          {isEdit && event?.last_editor_name && (
+            <p className="event-attribution">
+              Editado por <strong>{event.last_editor_name}</strong>
+              {event.updated_at && <> · {formatRelativeTime(event.updated_at)}</>}
+            </p>
           )}
-          <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+
+          {/* Color */}
+          <ColorPickerPopover
+            options={colorOptions}
+            value={color}
+            onChange={setColor}
+            triggerLabel="Elegir color del evento"
+          />
+
+          {/* Title */}
+          <input
+            placeholder="Título *"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            className={showTitleError ? 'input-error' : undefined}
+            aria-invalid={showTitleError}
+            autoFocus
+          />
+          {showTitleError && <p className="field-error">El título es obligatorio.</p>}
+
+          {/* Date / recurrence section */}
+          {isSeries ? (
+            <div className="event-series-notice">
+              <div className="event-series-head">
+                🔄 <strong>{event?.recurrence_rule ? RECURRENCE_LABELS[event.recurrence_rule] : 'Serie'}</strong>
+              </div>
+              <small>Aplicar cambios a:</small>
+              <div className="event-scope">
+                {SCOPE_OPTIONS.map(opt => (
+                  <label key={opt.value} className={`event-scope-opt${scope === opt.value ? ' event-scope-opt--on' : ''}`}>
+                    <input
+                      type="radio"
+                      name="event-scope"
+                      checked={scope === opt.value}
+                      onChange={() => setScope(opt.value)}
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Recurrence toggle — only when creating */}
+              {!isEdit && (
+                <>
+                  <div className="modal-toggle-row">
+                    <label>Repetición</label>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={recurrenceOn}
+                      className={`toggle-switch${recurrenceOn ? ' toggle-switch--on' : ''}`}
+                      onClick={toggleRecurrence}
+                      aria-label="Activar repetición"
+                    >
+                      <span className="toggle-switch-thumb" />
+                    </button>
+                  </div>
+                  {recurrenceOn && (
+                    <div className="recurrence-grid">
+                      {REC_ENTRIES.filter(([key]) => key !== 'none').map(([key, opt]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`rec-opt${recurrence === key ? ' rec-opt--on' : ''}`}
+                          onClick={() => setRecurrence(key)}
+                        >
+                          <span className="rec-opt-label">{opt.label}</span>
+                          {opt.sub && <span className="rec-opt-sub">{opt.sub}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* Date fields */}
+              {isRecurring ? (
+                /* Recurring: single date or month picker */
+                isMonthBased ? (
+                  <>
+                    <label>Mes de inicio</label>
+                    <DateField
+                      type="month"
+                      value={startDate.slice(0, 7)}
+                      onChange={v => setStartDate(v + '-01')}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <label>
+                      {recurrence === 'annual'  ? 'Día y mes' :
+                       recurrence === 'monthly' ? 'Día del mes' :
+                                                  'Fecha de inicio'}
+                    </label>
+                    <DateField type="date" value={startDate} onChange={setStartDate} />
+                  </>
+                )
+              ) : (
+                /* Single event: start + end dates */
+                <>
+                  <label>Fecha inicio</label>
+                  <DateField type="date" value={startDate} onChange={setStartDate} />
+                  <label>Fecha fin</label>
+                  <DateField type="date" value={endDate} onChange={setEndDate} />
+                </>
+              )}
+
+              {/* Time toggle + time inputs */}
+              <button
+                type="button"
+                className="time-toggle"
+                onClick={() => setShowTime(v => !v)}
+              >
+                {showTime ? '✕ Quitar hora' : '+ Añadir hora'}
+              </button>
+
+              {showTime && (
+                <>
+                  <div className="recur-time-row">
+                    <div className="recur-time-field">
+                      <label>De</label>
+                      <TimeSelect label="De" value={startTime} onChange={setStartTime} />
+                    </div>
+                    <div className="recur-time-field">
+                      <label>A</label>
+                      <TimeSelect label="A" value={endTime} onChange={setEndTime} />
+                    </div>
+                  </div>
+                  {showTimeError && <p className="field-error">La hora de fin debe ser posterior a la de inicio.</p>}
+                </>
+              )}
+
+              {/* Recurrence hint */}
+              {isRecurring && hint && <p className="recur-hint">{hint}</p>}
+            </>
+          )}
+
+          {/* Reminder */}
+          <label>Recordatorio</label>
+          <SelectPopover
+            options={REMINDER_OPTIONS}
+            value={reminderOffset}
+            onChange={setReminderOffset}
+            triggerLabel="Recordatorio"
+          />
+
+          {/* Description */}
+          <textarea
+            placeholder="Descripción (opcional)"
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            rows={3}
+          />
+
+          <div className="modal-actions modal-actions--stacked">
+            <button className="btn-primary" onClick={save}>Guardar</button>
+            {isEdit && (
+              <button
+                className="btn-danger"
+                onClick={() => onDelete(event!.id!, isSeries ? scope : undefined)}
+              >
+                {isSeries
+                  ? (scope === 'single' ? 'Eliminar este' : scope === 'future' ? 'Eliminar estos' : 'Eliminar serie')
+                  : 'Eliminar'}
+              </button>
+            )}
+            <button className="btn-ghost" onClick={onClose}>Cancelar</button>
+          </div>
         </div>
       </div>
-    </div>
+      {guard.confirming && <DiscardDialog onKeepEditing={guard.keepEditing} onDiscard={guard.discard} />}
+    </>
   )
 }

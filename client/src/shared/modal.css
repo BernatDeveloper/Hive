@@ -229,3 +229,32 @@
   from { transform: translateY(100%); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
 }
+
+/* Confirmación al cerrar un panel con cambios sin guardar (DiscardDialog). */
+.discard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050; /* sobre .modal-overlay, bajo .popover-list */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.35);
+  animation: fadeOverlay var(--transition-normal);
+}
+.discard-dialog {
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+}
+.discard-dialog h4 { font-size: 1rem; }
+.discard-dialog p { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
