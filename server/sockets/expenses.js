@@ -1,6 +1,8 @@
 import {
   getExpensePeople, createExpensePerson, updateExpensePerson,
   getExpense, createExpense, updateExpense, deleteExpense,
+  getExpenseAccount, createExpenseAccount, updateExpenseAccount, deleteExpenseAccount,
+  isDefaultAccount, useDefaultAccount, peopleWithExpenses,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -26,10 +28,12 @@ function isDay(v) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v)
 }
 
-// Valida un gasto entrante contra las personas de la sala y devuelve los campos
+// Valida un gasto entrante contra las personas de su cuenta y devuelve los campos
 // a guardar, o `{ error }`. Con `equal` llegan `participants` y las partes las
 // calcula el servidor; con `exact` llegan las `shares`.
 // `current` (al editar) permite conservar a quien se archivó después.
+// Sin `account_id` (cliente anterior a las cuentas) un alta va a "General";
+// `account: null` indica que hay que asignarla.
 function parseExpense(room, input, current) {
   if (!isObject(input)) return { error: 'Gasto no válido' }
   const { kind = 'expense', amount_cents, paid_by, date, split_mode } = input
@@ -42,16 +46,30 @@ function parseExpense(room, input, current) {
   if (description.length > MAX.expenseDescription) return { error: 'La descripción es demasiado larga' }
   if (kind === 'expense' && !description) return { error: 'Escribe una descripción' }
 
+  const legacy = input.account_id == null
+  const accountId = current ? current.account_id : input.account_id
+  let account = null
+  if (current || !legacy) {
+    account = str(accountId, MAX.id) ? getExpenseAccount(room, accountId) : null
+    if (!account) return { error: 'La cuenta no existe' }
+    if (!current && account.closed && kind === 'expense') return { error: 'La cuenta está cerrada' }
+  }
+  // En "General", un cliente antiguo puede usar a cualquiera de la sala.
+  const anyone = legacy && (!account || isDefaultAccount(room, account.id))
+  const members = new Set(account?.person_ids)
+
   // Un pago salda una deuda: también vale para quien se archivó debiendo.
-  const allowed = new Set(getExpensePeople(room).filter(p => kind === 'payment' || !p.archived).map(p => p.id))
+  const allowed = new Set(getExpensePeople(room)
+    .filter(p => (anyone || members.has(p.id)) && (kind === 'payment' || !p.archived))
+    .map(p => p.id))
   if (current) for (const id of [current.paid_by, ...current.shares.map(s => s.person_id)]) allowed.add(id)
-  if (!allowed.has(paid_by)) return { error: 'Quien paga no está en la lista de la sala' }
+  if (!allowed.has(paid_by)) return { error: 'Quien paga no está en la cuenta' }
 
   const list = split_mode === 'equal' ? input.participants : input.shares
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX.expenseShares) return { error: 'Elige entre quién se reparte' }
   const ids = split_mode === 'equal' ? list : list.map(s => s?.person_id)
   if (new Set(ids).size !== ids.length || !ids.every(id => allowed.has(id))) {
-    return { error: 'Hay personas repetidas o que no están en la sala' }
+    return { error: 'Hay personas repetidas o que no están en la cuenta' }
   }
 
   let shares
@@ -69,7 +87,39 @@ function parseExpense(room, input, current) {
     return { error: 'Un pago va de una persona a otra' }
   }
 
-  return { fields: { kind, description, amount_cents, paid_by, date, split_mode, shares } }
+  return {
+    account,
+    anyone,
+    involved: [paid_by, ...shares.map(s => s.person_id)],
+    fields: { kind, description, amount_cents, paid_by, date, split_mode, shares },
+  }
+}
+
+// Un gasto de un cliente antiguo puede traer a alguien que aún no está en
+// "General" (o no existir la cuenta): se añade y se difunde.
+function joinDefaultAccount(io, room, parsed) {
+  if (!parsed.anyone) return parsed.account
+  const { account, created, changed } = useDefaultAccount(room, parsed.involved)
+  if (created) broadcast(io, room, 'expense-account-created', account)
+  else if (changed) broadcast(io, room, 'expense-account-updated', account)
+  return account
+}
+
+// Participantes de una cuenta: personas de la sala, sin repetir. Las archivadas
+// solo pueden quedarse si ya estaban.
+function parseMembers(room, value, current) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX.expenseShares) return { error: 'Elige quién participa' }
+  const had = new Set(current?.person_ids)
+  const allowed = new Set(getExpensePeople(room).filter(p => !p.archived || had.has(p.id)).map(p => p.id))
+  if (new Set(value).size !== value.length || !value.every(id => allowed.has(id))) {
+    return { error: 'Hay personas repetidas o que no están en la sala' }
+  }
+  return { personIds: value }
+}
+
+function parseAccountName(value) {
+  const name = typeof value === 'string' ? value.trim() : ''
+  return name && name.length <= MAX.expenseAccountName ? { name } : { error: 'El nombre no es válido' }
 }
 
 // Nombre recortado y sin repetir en la sala (sin distinguir mayúsculas).
@@ -118,7 +168,8 @@ export function registerExpenseHandlers(io, socket) {
     const parsed = parseExpense(room, expense)
     if (parsed.error) return reject(socket, ack, parsed.error)
     if (!withinQuota(socket, 'expense-error', 'expense', room)) return ack?.({ status: 'invalid' })
-    const created = createExpense(room, parsed.fields, editor_name, editor_color)
+    const { id: account_id } = joinDefaultAccount(io, room, parsed)
+    const created = createExpense(room, { ...parsed.fields, account_id }, editor_name, editor_color)
     broadcast(io, room, 'expense-created', created)
     ack?.({ status: 'ok', expense: created })
   })
@@ -133,6 +184,7 @@ export function registerExpenseHandlers(io, socket) {
     }
     const parsed = parseExpense(room, expense, current)
     if (parsed.error) return reject(socket, ack, parsed.error)
+    joinDefaultAccount(io, room, parsed)
     const updated = updateExpense(current, parsed.fields, editor_name, editor_color)
     broadcast(io, room, 'expense-updated', updated)
     ack?.({ status: 'ok', expense: updated })
@@ -145,5 +197,50 @@ export function registerExpenseHandlers(io, socket) {
     broadcast(io, room, 'expense-deleted', id)
     const label = expense.kind === 'payment' ? 'Pago' : `Gasto «${expense.description}»`
     ack?.({ undoToken: stash(room, { kind: 'expense', expense }), label })
+  })
+
+  safeAuthedOn(socket, 'create-expense-account', 'expense-error', { message: 'No se pudo crear la cuenta' }, ({ room, name, person_ids }, ack) => {
+    const named = parseAccountName(name)
+    if (named.error) return reject(socket, ack, named.error)
+    const members = parseMembers(room, person_ids)
+    if (members.error) return reject(socket, ack, members.error)
+    if (!withinQuota(socket, 'expense-error', 'expense_account', room)) return ack?.({ status: 'invalid' })
+    const account = createExpenseAccount(room, named.name, members.personIds)
+    broadcast(io, room, 'expense-account-created', account)
+    ack?.({ status: 'ok', account })
+  })
+
+  // Renombrar, cerrar/reabrir o cambiar participantes: solo lo que venga.
+  safeAuthedOn(socket, 'update-expense-account', 'expense-error', { message: 'No se pudo actualizar la cuenta' }, ({ room, id, name, closed, person_ids }, ack) => {
+    if (!str(id, MAX.id)) return
+    const current = getExpenseAccount(room, id)
+    if (!current) return ack?.({ status: 'not-found' })
+    const changes = {}
+    if (name !== undefined) {
+      const named = parseAccountName(name)
+      if (named.error) return reject(socket, ack, named.error)
+      changes.name = named.name
+    }
+    if (typeof closed === 'boolean') changes.closed = closed
+    if (person_ids !== undefined) {
+      const members = parseMembers(room, person_ids, current)
+      if (members.error) return reject(socket, ack, members.error)
+      if (!peopleWithExpenses(id).every(p => members.personIds.includes(p))) {
+        return reject(socket, ack, 'No se puede quitar a quien tiene gastos en la cuenta')
+      }
+      changes.personIds = members.personIds
+    }
+    const account = updateExpenseAccount(room, id, changes)
+    broadcast(io, room, 'expense-account-updated', account)
+    ack?.({ status: 'ok', account })
+  })
+
+  // Borra la cuenta y sus gastos; el cliente quita los gastos de ese id.
+  safeAuthedOn(socket, 'delete-expense-account', 'expense-error', { message: 'No se pudo eliminar la cuenta' }, ({ room, id }, ack) => {
+    if (!str(id, MAX.id)) return
+    const deleted = deleteExpenseAccount(room, id)
+    if (!deleted) return
+    broadcast(io, room, 'expense-account-deleted', id)
+    ack?.({ undoToken: stash(room, { kind: 'expense-account', deleted }), label: `Cuenta «${deleted.row.name}»` })
   })
 }

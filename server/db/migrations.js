@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
 
 // SQLite no tiene `ADD COLUMN IF NOT EXISTS` — comprobamos con
@@ -42,6 +43,28 @@ function allowPushInSeveralRooms() {
   })()
 }
 
+// Los gastos anteriores a las cuentas pasan a una cuenta "General" por sala, con
+// todas sus personas. Solo toca gastos sin cuenta, así que repetirla no hace nada.
+function moveExpensesToDefaultAccount() {
+  if (db.prepare('PRAGMA table_info(expense)').all().length === 0) return
+  // Aquí y no en schema.js: en una DB anterior la columna aún no existe allí.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_expense_account ON expense(account_id)')
+  const rooms = db.prepare('SELECT DISTINCT room FROM expense WHERE account_id IS NULL').all()
+  db.transaction(() => {
+    for (const { room } of rooms) {
+      let id = db.prepare('SELECT id FROM expense_account WHERE room = ? AND is_default = 1').get(room)?.id
+      if (!id) {
+        id = randomUUID()
+        db.prepare("INSERT INTO expense_account (id, room, name, is_default, created_at) VALUES (?, ?, 'General', 1, ?)")
+          .run(id, room, new Date().toISOString())
+      }
+      db.prepare('INSERT OR IGNORE INTO expense_account_person (account_id, person_id) SELECT ?, id FROM expense_person WHERE room = ?')
+        .run(id, room)
+      db.prepare('UPDATE expense SET account_id = ? WHERE room = ? AND account_id IS NULL').run(id, room)
+    }
+  })()
+}
+
 export function runMigrations() {
   allowPushInSeveralRooms()
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
@@ -56,4 +79,6 @@ export function runMigrations() {
   addColumnIfMissing('list', 'last_editor_name', 'TEXT')
   addColumnIfMissing('list', 'last_editor_color', 'TEXT')
   addColumnIfMissing('list', 'edited_at', 'TEXT')
+  addColumnIfMissing('expense', 'account_id', 'TEXT REFERENCES expense_account(id) ON DELETE CASCADE')
+  moveExpensesToDefaultAccount()
 }

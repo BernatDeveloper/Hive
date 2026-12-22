@@ -107,6 +107,16 @@ export interface ExpensePerson {
   created_at: string
 }
 
+// Agrupa gastos (una cena, un viaje, el piso). Los saldos son por cuenta.
+export interface ExpenseAccount {
+  id: string
+  room: string
+  name: string
+  closed: boolean
+  person_ids: string[]   // participantes: personas de la sala
+  created_at: string
+}
+
 export interface ExpenseShare {
   person_id: string
   share_cents: number
@@ -127,6 +137,7 @@ export interface Expense {
   updated_at: string            // testigo de versión para la concurrencia optimista
   last_editor_name: string | null
   last_editor_color: string | null
+  account_id?: string           // ausente con un servidor anterior a las cuentas
 }
 
 export interface Note {
