@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <p className="legal-updated">Última actualización: {LAST_UPDATED}</p>
         <p className="legal-lead">
           Hive es una herramienta para organizarte con otras personas en una «sala»: un calendario,
-          listas, notas y marcadores compartidos. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
+          listas, notas, marcadores y gastos compartidos. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
           y la contraseña de la sala. Aquí te explicamos, sin rodeos, qué datos se tratan y qué puedes hacer con ellos.
         </p>
 
@@ -49,8 +49,9 @@ export default function PrivacyPage() {
             solo para dar acceso a la sala.
           </li>
           <li>
-            <strong>Lo que escribes en la sala:</strong> eventos, listas, notas y marcadores (enlaces con su título,
-            descripción y etiquetas). Lo ven todas las personas que tengan la contraseña de la sala.
+            <strong>Lo que escribes en la sala:</strong> eventos, listas, notas, marcadores (enlaces con su título,
+            descripción y etiquetas) y gastos (descripción, importe, fecha, quién paga y los nombres de las personas
+            entre las que se reparte, que pueden ser de gente que no usa la app; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
           </li>
           <li>
             <strong>Tu identidad ligera:</strong> el nombre y el color que eliges tú mismo (puede ser un apodo). Se
@@ -100,6 +101,7 @@ export default function PrivacyPage() {
           </li>
           <li><code>pushOffRooms</code> y <code>pushPromptDismissed</code>: en qué salas has apagado los avisos en este dispositivo, y cuándo respondiste «Ahora no» al ofrecértelos, para no volver a preguntar en una semana.</li>
           <li><code>bookmarksView</code>: si prefieres ver los marcadores como tarjetas o como lista.</li>
+          <li><code>lastPayer:&lt;sala&gt;</code>: quién pagó el último gasto que apuntaste, para preseleccionarlo.</li>
         </ul>
         <p>Puedes borrar todo esto en cualquier momento desde los ajustes de tu navegador («datos del sitio»).</p>
 

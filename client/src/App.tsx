@@ -5,7 +5,8 @@ import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
 import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
-import type { Room, Event, List, ListItem, Note, Bookmark } from './types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpensePerson } from './types'
+import type { ExpenseData } from './features/expenses/useExpenses'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
 import { parseInviteHash } from './features/invite/inviteLink'
@@ -17,6 +18,8 @@ interface AccessGranted {
   listItems: ListItem[]
   notes: Note[]
   bookmarks: Bookmark[]
+  expenses?: Expense[]
+  expensePeople?: ExpensePerson[]
   session_token?: string
 }
 
@@ -28,6 +31,7 @@ export default function App() {
   const [initialListItems, setInitialListItems] = useState<ListItem[]>([])
   const [initialNotes, setInitialNotes] = useState<Note[]>([])
   const [initialBookmarks, setInitialBookmarks] = useState<Bookmark[]>([])
+  const [initialExpenses, setInitialExpenses] = useState<ExpenseData>({ expenses: [], people: [] })
   const [entryNotice, setEntryNotice] = useState<string | null>(null)
   // Enlace que llega desde "Compartir" del sistema (Web Share Target: el
   // manifest abre la app en `/?title=…&text=…&url=…`). Se lee UNA vez al
@@ -93,6 +97,7 @@ export default function App() {
         setInitialListItems(p.listItems)
         setInitialNotes(p.notes)
         setInitialBookmarks(p.bookmarks)
+        setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [] })
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {
@@ -139,7 +144,7 @@ export default function App() {
             : 'Entra en tu sala para guardar el enlace que has compartido.')}
           noticeTone={entryNotice ? 'error' : 'info'}
           invitedRoom={invitedRoom}
-          onEnter={(r, ev, lists, listItems, notes, bookmarks) => {
+          onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData) => {
             setEntryNotice(null)
             setInvitedRoom(null)
             setRoom(r)
@@ -148,6 +153,7 @@ export default function App() {
             setInitialListItems(listItems)
             setInitialNotes(notes)
             setInitialBookmarks(bookmarks)
+            setInitialExpenses(expenseData)
           }}
         />
       ) : (
@@ -158,6 +164,7 @@ export default function App() {
           initialListItems={initialListItems}
           initialNotes={initialNotes}
           initialBookmarks={initialBookmarks}
+          initialExpenses={initialExpenses}
           sharedLink={sharedLink}
           onSharedHandled={handleSharedHandled}
           onLeave={handleLeave}

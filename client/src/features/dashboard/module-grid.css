@@ -53,14 +53,6 @@
   outline-offset: 2px;
 }
 
-.module-card--upcoming {
-  opacity: 0.5;
-  cursor: default;
-  border-style: dashed;
-  box-shadow: none;
-  user-select: none;
-}
-
 .module-icon {
   width: 40px;
   height: 40px;
@@ -73,8 +65,6 @@
   color: var(--primary);
 }
 
-.module-card--upcoming .module-icon { color: var(--muted); }
-
 .module-title {
   font-weight: 600;
   font-size: 0.9rem;
@@ -86,17 +76,6 @@
   font-size: 0.75rem;
   color: var(--muted);
   line-height: 1.5;
-}
-
-.module-badge {
-  margin-top: 0.75rem;
-  font-size: 0.65rem;
-  font-weight: 500;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  padding: 0.15rem 0.6rem;
-  letter-spacing: 0.04em;
 }
 
 @media (max-width: 900px) {
@@ -112,6 +91,5 @@
   .module-icon { width: 36px; height: 36px; margin-bottom: 0.65rem; }
   .module-title { font-size: 0.85rem; }
   .module-desc { font-size: 0.72rem; }
-  .module-badge { font-size: 0.63rem; }
-  .dashboard-install { width: 100%; }
+    .dashboard-install { width: 100%; }
 }

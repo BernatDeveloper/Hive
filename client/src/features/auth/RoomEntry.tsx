@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './auth.css'
 import { socket, rememberRoom, forgetRoom, leaveRoom, clearQueue, getStoredRooms, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from '../../socket'
 import type { RememberedRoom } from '../../socket/session'
-import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpensePerson } from '../../types'
+import type { ExpenseData } from '../expenses/useExpenses'
 import HomeScreen from './HomeScreen'
 import CreateRoomForm from './CreateRoomForm'
 import JoinRoomForm from './JoinRoomForm'
@@ -11,7 +12,7 @@ import { hasIdentity, setGlobalIdentity } from '../identity/identity'
 import type { Identity } from '../identity/identity'
 
 interface Props {
-  onEnter: (room: Room, events: Event[], lists: List[], listItems: ListItem[], notes: Note[], bookmarks: Bookmark[]) => void
+  onEnter: (room: Room, events: Event[], lists: List[], listItems: ListItem[], notes: Note[], bookmarks: Bookmark[], expenseData: ExpenseData) => void
   notice?: string | null
   noticeTone?: 'error' | 'info'
   // Sala de un enlace de invitación: se entra directo a "Unirse".
@@ -27,6 +28,8 @@ interface AccessGranted {
   listItems: ListItem[]
   notes: Note[]
   bookmarks: Bookmark[]
+  expenses?: Expense[]
+  expensePeople?: ExpensePerson[]
   session_token?: string
 }
 
@@ -70,7 +73,8 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
 
   function enter(sent: RememberedRoom, payload: AccessGranted) {
     rememberRoom(sent, payload.session_token)
-    onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks)
+    onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks,
+      { expenses: payload.expenses ?? [], people: payload.expensePeople ?? [] })
   }
 
   function handleEnterSaved(saved: RememberedRoom) {

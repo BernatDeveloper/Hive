@@ -23,6 +23,9 @@ import { useEvents } from '../calendar/useEvents'
 import { useLists } from '../lists/useLists'
 import { useNotes } from '../notes/useNotes'
 import { useBookmarks } from '../bookmarks/useBookmarks'
+import Expenses from '../expenses/Expenses'
+import { useExpenses } from '../expenses/useExpenses'
+import type { ExpenseData } from '../expenses/useExpenses'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import UndoToast from './UndoToast'
@@ -34,6 +37,7 @@ interface Props {
   initialListItems: ListItem[]
   initialNotes: Note[]
   initialBookmarks: Bookmark[]
+  initialExpenses: ExpenseData
   // Enlace llegado desde "Compartir" del sistema: se ofrece guardarlo (con
   // confirmación) en cuanto se entra a la sala. `onSharedHandled` lo consume.
   sharedLink?: SharedLink | null
@@ -82,7 +86,7 @@ const IconInvite = () => (
   </svg>
 )
 
-export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, sharedLink, onSharedHandled, onLeave, onUpdateRoom }: Props) {
+export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, sharedLink, onSharedHandled, onLeave, onUpdateRoom }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
@@ -105,6 +109,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const lists = useLists(room.name, initialLists, initialListItems)
   const notes = useNotes(room.name, initialNotes)
   const bookmarks = useBookmarks(room.name, initialBookmarks)
+  const expenses = useExpenses(room.name, initialExpenses)
   const undo = useUndo(room.name)
   useRoomLost(room.name, onLeave)
 
@@ -313,6 +318,20 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             onDeleteTag={(tag) => { bookmarks.deleteTag(tag).then(undo.offer) }}
             focusBookmarkId={bookmarksFocusId}
             onFocusHandled={() => setBookmarksFocusId(null)}
+          />
+        )}
+        {activeModule === 'expenses' && (
+          <Expenses
+            room={room.name}
+            expenses={expenses.expenses}
+            people={expenses.people}
+            error={expenses.error}
+            onClearError={expenses.clearError}
+            onCreate={expenses.createExpense}
+            onUpdate={expenses.updateExpense}
+            onDelete={(id) => { expenses.deleteExpense(id).then(undo.offer) }}
+            onAddPerson={expenses.addPerson}
+            onUpdatePerson={expenses.updatePerson}
           />
         )}
       </main>
