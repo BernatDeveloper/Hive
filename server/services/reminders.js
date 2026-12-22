@@ -20,6 +20,16 @@ function reminderBody(minutes) {
   return `Empieza en ${minutes} minutos`
 }
 
+// Con avisos en varias salas, hace falta saber de cuál es cada uno.
+export function reminderPayload(ev) {
+  return {
+    title: ev.title,
+    body: `${reminderBody(ev.reminder_offset)} · ${ev.room}`,
+    url: '/',
+    eventId: ev.id
+  }
+}
+
 export async function sendPushToRoom(room, payload) {
   const subs = getRoomSubscriptions(room)
   await Promise.all(subs.map(async (s) => {
@@ -45,12 +55,7 @@ function runReminderTick() {
     for (const ev of getPendingReminderEvents()) {
       const fireTime = effectiveStart(ev, ev.timezone) - ev.reminder_offset * 60_000
       if (now >= fireTime && now - fireTime < 6 * 60 * 60_000) {
-        sendPushToRoom(ev.room, {
-          title: ev.title,
-          body: reminderBody(ev.reminder_offset),
-          url: '/',
-          eventId: ev.id
-        })
+        sendPushToRoom(ev.room, reminderPayload(ev))
         markReminderSent(ev.id)
       } else if (fireTime < now - 6 * 60 * 60_000) {
         markReminderSent(ev.id) // demasiado viejo: marcar para no reintentar

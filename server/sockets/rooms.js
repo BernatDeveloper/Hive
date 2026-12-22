@@ -1,5 +1,5 @@
 import {
-  BAD_CREDENTIALS, createRoom, verifyRoomAccess, hasPasswordHash, replacePasswordHash, getRoom, createSession, useSession, deleteSession, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
+  BAD_CREDENTIALS, createRoom, verifyRoomAccess, hasPasswordHash, replacePasswordHash, getRoom, createSession, useSession, deleteSession, deletePushSubscription, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
   getEvents, getLists, getListItems, getNotes, getBookmarks,
 } from '../db/index.js'
 import { hashPassword } from '../auth/password.js'
@@ -179,6 +179,10 @@ export function registerRoomHandlers(io, socket) {
   safeOn(socket, 'leave-room', 'room-error', 'No se pudo salir de la sala', (payload, ack) => {
     const name = payload?.name
     if (str(name, MAX.roomName)) {
+      // Los avisos de la sala se van con ella. Hay que estar dentro o tener
+      // una sesión válida (quien salió sin conexión no ha entrado aún).
+      const proven = isAuthedFor(socket, name) || (str(payload.token, MAX.token) && useSession(name, payload.token))
+      if (proven && str(payload.pushEndpoint, MAX.pushEndpoint)) deletePushSubscription(payload.pushEndpoint, name)
       if (str(payload.token, MAX.token)) deleteSession(name, payload.token)
       if (isAuthedFor(socket, name)) {
         unmarkAuthed(socket, name)

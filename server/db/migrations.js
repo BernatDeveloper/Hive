@@ -14,7 +14,36 @@ function addColumnIfMissing(table, column, definition) {
   }
 }
 
+// Antes `endpoint` era único: un navegador solo podía recibir avisos de una
+// sala. SQLite no permite quitar la restricción, así que se rehace la tabla.
+function allowPushInSeveralRooms() {
+  const onlyEndpoint = db.prepare('PRAGMA index_list(push_subscription)').all().some(index => {
+    if (!index.unique) return false
+    const columns = db.prepare(`PRAGMA index_info("${index.name}")`).all().map(c => c.name)
+    return columns.length === 1 && columns[0] === 'endpoint'
+  })
+  if (!onlyEndpoint) return
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE push_subscription_new (
+        id         TEXT PRIMARY KEY,
+        room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+        endpoint   TEXT NOT NULL,
+        p256dh     TEXT NOT NULL,
+        auth       TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (room, endpoint)
+      );
+      INSERT INTO push_subscription_new SELECT id, room, endpoint, p256dh, auth, created_at FROM push_subscription;
+      DROP TABLE push_subscription;
+      ALTER TABLE push_subscription_new RENAME TO push_subscription;
+      CREATE INDEX idx_push_sub_room ON push_subscription(room);
+    `)
+  })()
+}
+
 export function runMigrations() {
+  allowPushInSeveralRooms()
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   // Marcadores: quién y cuándo editó por última vez el contenido (título,
   // descripción, etiquetas). Distinto de updated_at, que también se mueve con

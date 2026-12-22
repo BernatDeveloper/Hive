@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { effectiveStart } from './reminders.js'
+import { effectiveStart, reminderPayload } from './reminders.js'
 
 test('effectiveStart: evento de día completo dispara a las 09:00 de la zona de la sala', () => {
   const ev = { start: '2026-01-15' }
@@ -27,4 +27,9 @@ test('effectiveStart: cambiar la zona de la sala recalcula el instante para el m
   const madrid = effectiveStart(ev, 'Europe/Madrid')
   const sydney = effectiveStart(ev, 'Australia/Sydney')
   assert.notEqual(madrid, sydney)
+})
+
+test('reminderPayload: el aviso dice de qué sala es', () => {
+  const payload = reminderPayload({ id: 'e1', room: 'familia', title: 'Cena', reminder_offset: 60 })
+  assert.deepEqual(payload, { title: 'Cena', body: 'Empieza en 1 hora(s) · familia', url: '/', eventId: 'e1' })
 })
