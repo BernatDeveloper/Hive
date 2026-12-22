@@ -77,6 +77,15 @@ export function emitPresence(io, room) {
   io.to(room).emit('presence', { people: peopleOf(room) })
 }
 
+// Quita la presencia en vivo de este socket y apunta el `last_seen_at` si era
+// el último de su dispositivo en la sala.
+export function leavePresence(room, socketId) {
+  const entry = removePresence(room, socketId)
+  const stillHere = entry?.deviceId &&
+    [...(presenceByRoom.get(room)?.values() ?? [])].some(p => p.deviceId === entry.deviceId)
+  if (entry?.deviceId && !stillHere) touchRoomMember(room, entry.deviceId)
+}
+
 export function registerPresenceHandlers(io, socket) {
   // El cliente lo pide al montar el Dashboard: el `presence` que el servidor
   // difunde justo tras `access-granted` puede llegar antes de que su listener
@@ -91,10 +100,7 @@ export function registerPresenceHandlers(io, socket) {
   socket.on('disconnecting', () => {
     for (const room of socket.rooms) {
       if (room === socket.id) continue
-      const entry = removePresence(room, socket.id)
-      const stillHere = entry?.deviceId &&
-        [...(presenceByRoom.get(room)?.values() ?? [])].some(p => p.deviceId === entry.deviceId)
-      if (entry?.deviceId && !stillHere) touchRoomMember(room, entry.deviceId)
+      leavePresence(room, socket.id)
       emitPresence(io, room)
     }
   })
