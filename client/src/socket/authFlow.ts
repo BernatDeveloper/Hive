@@ -3,7 +3,7 @@ import { socket } from './client'
 export const CONNECTION_ERROR_MESSAGE =
   'No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.'
 
-type Listeners = Record<string, (payload: unknown) => void>
+type Listeners = Record<string, (payload: unknown, details?: unknown) => void>
 
 // Espera la respuesta del servidor a un emit de auth. Registra los listeners
 // `once` indicados + un timeout de red + `connect_error`. El primero que dispare
@@ -18,7 +18,7 @@ export function awaitAuthResponse(
   let settled = false
 
   const entries = Object.entries(listeners).map(([event, handler]) => {
-    const wrapped = (payload: unknown) => { settle(); handler(payload) }
+    const wrapped = (payload: unknown, details?: unknown) => { settle(); handler(payload, details) }
     socket.once(event, wrapped)
     return [event, wrapped] as const
   })

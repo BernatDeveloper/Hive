@@ -7,9 +7,9 @@ import { createRateLimiter } from '../lib/rateLimit.js'
 import { createConcurrencyLimiter } from '../lib/concurrency.js'
 import { LIMITS } from '../config/limits.js'
 import { ipOf } from '../http/ip.js'
-import { isAuthedFor, markAuthed, broadcast } from './helpers.js'
+import { isAuthedFor, markAuthed, unmarkAuthed, broadcast } from './helpers.js'
 import { safeOn } from './handler.js'
-import { emitPresence, setPresence } from './presence.js'
+import { emitPresence, setPresence, leavePresence } from './presence.js'
 import { MAX, MIN_PASSWORD, str, isObject } from './validate.js'
 
 // Fuerza bruta: máx. 10 intentos de auth por IP y minuto.
@@ -84,7 +84,9 @@ export function registerRoomHandlers(io, socket) {
     const result = await inHashSlot(() => verifyRoomAccess(name, password))
     if (result === null) return socket.emit('access-denied', BUSY)
     if (!result.ok) {
-      socket.emit('access-denied', result.error)
+      // `reason` distingue esto del límite de intentos y del "ocupado": solo
+      // con credenciales no válidas debe el cliente olvidar la sala.
+      socket.emit('access-denied', result.error, { reason: 'credentials' })
       return
     }
     markAuthed(socket, name)
@@ -98,6 +100,18 @@ export function registerRoomHandlers(io, socket) {
       bookmarks: getBookmarks(name),
     })
     emitPresence(io, name) // el socket ya está en la room → cuenta correcta
+  })
+
+  // Salir de la sala sin cerrar la conexión: sin esto el socket seguía
+  // recibiendo sus difusiones al entrar en otra.
+  safeOn(socket, 'leave-room', 'room-error', 'No se pudo salir de la sala', (payload, ack) => {
+    const name = payload?.name
+    if (str(name, MAX.roomName) && isAuthedFor(socket, name)) {
+      unmarkAuthed(socket, name)
+      leavePresence(name, socket.id)
+      emitPresence(io, name)
+    }
+    if (typeof ack === 'function') ack()
   })
 
   // La clave de sala aquí es `name`, no `room` — no encaja en safeAuthedOn.

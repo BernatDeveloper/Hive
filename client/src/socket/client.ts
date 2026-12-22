@@ -32,6 +32,18 @@ export function forgetRoom() {
   try { localStorage.removeItem(STORAGE_KEY) } catch { /* localStorage no disponible */ }
 }
 
+// "Salir de la sala": además de olvidarla aquí, el servidor debe sacar este
+// socket de ella. Sin conexión, socket.io guarda el mensaje y lo envía al volver.
+export function leaveRoom(name: string) {
+  socket.emit('leave-room', { name })
+  forgetRoom()
+}
+
+// Reintenta entrar en la sala de esta sesión (ver useRoomLost).
+export function rejoinRoom() {
+  if (socket.connected && currentRoom) socket.emit('join-room', buildJoinPayload(currentRoom.name, currentRoom.password))
+}
+
 // Lee la sala guardada SIN tocar `currentRoom` (el re-join automático en
 // 'connect', justo abajo, solo debe activarse tras un join explícito de esta
 // sesión vía rememberRoom — ver App.tsx para el reingreso en la carga inicial).
@@ -57,6 +69,4 @@ export function buildJoinPayload(name: string, password: string) {
 // Al reconectar (reinicio del servidor, corte de red), el socket es nuevo
 // para el servidor: sin autorización de escritura, sin pertenencia a la room
 // y sin identidad de presencia. Re-emitir join-room recupera las tres de golpe.
-socket.on('connect', () => {
-  if (currentRoom) socket.emit('join-room', buildJoinPayload(currentRoom.name, currentRoom.password))
-})
+socket.on('connect', rejoinRoom)

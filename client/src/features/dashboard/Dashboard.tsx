@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './dashboard.css'
-import { forgetRoom, usePresence } from '../../socket'
+import { leaveRoom, usePresence } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
 import { readableTextColor } from '../../shared/color'
 import { formatRelativeTime } from '../../shared/relativeTime'
@@ -148,7 +148,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   }
 
   function leave() {
-    forgetRoom()
+    leaveRoom(room.name)
     onLeave()
   }
 

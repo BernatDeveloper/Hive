@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './auth.css'
-import { socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload } from '../../socket'
+import { socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
 import HomeScreen from './HomeScreen'
 import CreateRoomForm from './CreateRoomForm'
@@ -95,10 +95,10 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
 
     cancelRef.current = awaitAuthResponse({
       'access-granted': (payload) => enter(name, password, payload as AccessGranted),
-      'access-denied': (msg) => {
+      'access-denied': (msg, details) => {
         // Solo se olvida la sala que acaba de fallar: equivocarse de contraseña
         // al llegar por una invitación no debe borrar otra sala recordada.
-        if (getStoredRoom()?.name === name) forgetRoom()
+        if (isCredentialsRejection(details) && getStoredRoom()?.name === name) forgetRoom()
         fail(msg as string)
       },
     }, fail)

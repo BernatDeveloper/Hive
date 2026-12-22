@@ -3,7 +3,7 @@ import './app.css'
 import './features/auth/auth.css'
 import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
-import { ConnectionBanner, socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload } from './socket'
+import { ConnectionBanner, socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
 import type { Room, Event, List, ListItem, Note, Bookmark } from './types'
 import { parseShareParams } from './features/bookmarks/shareTarget'
@@ -93,8 +93,8 @@ export default function App() {
         setInitialBookmarks(p.bookmarks)
         setCheckingStoredRoom(false)
       },
-      'access-denied': (msg) => {
-        forgetRoom()
+      'access-denied': (msg, details) => {
+        if (isCredentialsRejection(details)) forgetRoom()
         setEntryNotice(typeof msg === 'string' ? msg : null)
         setCheckingStoredRoom(false)
       },
