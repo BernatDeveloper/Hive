@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { socket, emitWriteAck } from '../../socket'
-import type { Expense, ExpensePerson, UndoOffer } from '../../types'
+import type { Expense, ExpenseAccount, ExpensePerson, UndoOffer } from '../../types'
 import { getIdentity, randomIdentityColor } from '../identity/identity'
 
 export interface ExpenseData {
   expenses: Expense[]
   people: ExpensePerson[]
+  accounts?: ExpenseAccount[]   // sin él, el servidor aún no tiene cuentas
 }
 
 // Lo que manda el formulario. Con `equal` van `participants` (las partes las
@@ -19,12 +20,21 @@ export interface ExpenseInput {
   split_mode: 'equal' | 'exact'
   participants?: string[]
   shares?: Expense['shares']
+  account_id?: string
+}
+
+export interface AccountChanges {
+  name?: string
+  closed?: boolean
+  person_ids?: string[]
 }
 
 export interface SaveResult {
   status: 'ok' | 'conflict' | 'not-found' | 'invalid' | 'timeout'
   message?: string
   expense?: Expense
+  person?: ExpensePerson
+  account?: ExpenseAccount
 }
 
 // Más recientes primero (mismo orden que el servidor).
@@ -35,6 +45,8 @@ const byDate = (a: Expense, b: Expense) => b.date.localeCompare(a.date) || b.cre
 export function useExpenses(room: string, initial: ExpenseData) {
   const [expenses, setExpenses] = useState<Expense[]>(initial.expenses)
   const [people, setPeople] = useState<ExpensePerson[]>(initial.people)
+  // null = servidor sin cuentas: el módulo funciona como una sola lista.
+  const [accounts, setAccounts] = useState<ExpenseAccount[] | null>(initial.accounts ?? null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -44,10 +56,18 @@ export function useExpenses(room: string, initial: ExpenseData) {
     function onDeleted(id: string) { setExpenses(prev => prev.filter(x => x.id !== id)) }
     function onPersonCreated(p: ExpensePerson) { setPeople(prev => prev.some(x => x.id === p.id) ? prev : [...prev, p]) }
     function onPersonUpdated(p: ExpensePerson) { setPeople(prev => prev.map(x => x.id === p.id ? p : x)) }
+    function onAccountCreated(a: ExpenseAccount) { setAccounts(prev => !prev || prev.some(x => x.id === a.id) ? prev : [...prev, a]) }
+    function onAccountUpdated(a: ExpenseAccount) { setAccounts(prev => prev && prev.map(x => x.id === a.id ? a : x)) }
+    // Los gastos de una cuenta borrada se van con ella.
+    function onAccountDeleted(id: string) {
+      setAccounts(prev => prev && prev.filter(x => x.id !== id))
+      setExpenses(prev => prev.filter(e => e.account_id !== id))
+    }
     function onError(payload: { message?: string }) { setError(payload?.message ?? 'No se pudo guardar') }
-    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[] }) {
+    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[]; expenseAccounts?: ExpenseAccount[] }) {
       setExpenses(payload.expenses ?? [])
       setPeople(payload.expensePeople ?? [])
+      setAccounts(payload.expenseAccounts ?? null)
     }
 
     socket.on('expense-created', onCreated)
@@ -55,6 +75,9 @@ export function useExpenses(room: string, initial: ExpenseData) {
     socket.on('expense-deleted', onDeleted)
     socket.on('expense-person-created', onPersonCreated)
     socket.on('expense-person-updated', onPersonUpdated)
+    socket.on('expense-account-created', onAccountCreated)
+    socket.on('expense-account-updated', onAccountUpdated)
+    socket.on('expense-account-deleted', onAccountDeleted)
     socket.on('expense-error', onError)
     socket.on('access-granted', onGranted)
     return () => {
@@ -63,6 +86,9 @@ export function useExpenses(room: string, initial: ExpenseData) {
       socket.off('expense-deleted', onDeleted)
       socket.off('expense-person-created', onPersonCreated)
       socket.off('expense-person-updated', onPersonUpdated)
+      socket.off('expense-account-created', onAccountCreated)
+      socket.off('expense-account-updated', onAccountUpdated)
+      socket.off('expense-account-deleted', onAccountDeleted)
       socket.off('expense-error', onError)
       socket.off('access-granted', onGranted)
     }
@@ -76,6 +102,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
   return {
     expenses,
     people,
+    accounts,
     error,
     clearError: () => setError(null),
     // Sin conexión se encola y resuelve `timeout`: se envía una vez al volver.
@@ -89,5 +116,10 @@ export function useExpenses(room: string, initial: ExpenseData) {
       emitWriteAck<SaveResult>('create-expense-person', { room, name, color: randomIdentityColor() }, { status: 'timeout' }),
     updatePerson: (id: string, changes: { name?: string; archived?: boolean }): Promise<SaveResult> =>
       emitWriteAck<SaveResult>('update-expense-person', { room, id, ...changes }, { status: 'timeout' }),
+    createAccount: (name: string, personIds: string[]): Promise<SaveResult> =>
+      emitWriteAck<SaveResult>('create-expense-account', { room, name, person_ids: personIds }, { status: 'timeout' }),
+    updateAccount: (id: string, changes: AccountChanges): Promise<SaveResult> =>
+      emitWriteAck<SaveResult>('update-expense-account', { room, id, ...changes }, { status: 'timeout' }),
+    deleteAccount: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-expense-account', { room, id }, {}),
   }
 }
