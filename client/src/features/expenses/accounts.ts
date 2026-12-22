@@ -1,0 +1,31 @@
+import type { Expense, ExpenseAccount } from '../../types'
+import { computeBalances, suggestTransfers } from './balances'
+
+export interface AccountSummary {
+  total: number        // céntimos gastados (los pagos para saldar no cuentan)
+  count: number        // gastos y pagos
+  settled: boolean     // nadie debe nada a nadie
+}
+
+export function summarizeAccount(expenses: Expense[], accountId: string): AccountSummary {
+  const own = expenses.filter(e => e.account_id === accountId)
+  return {
+    total: own.reduce((sum, e) => sum + (e.kind === 'expense' ? e.amount_cents : 0), 0),
+    count: own.length,
+    settled: suggestTransfers(computeBalances(own)).length === 0,
+  }
+}
+
+// Quienes pagan o participan en algún gasto de la cuenta: no se pueden quitar.
+export function lockedPeople(expenses: Expense[], account: ExpenseAccount): Set<string> {
+  return new Set(expenses
+    .filter(e => e.account_id === account.id)
+    .flatMap(e => [e.paid_by, ...e.shares.map(s => s.person_id)]))
+}
+
+// "Ana, Luis y 2 más"
+export function memberNames(names: string[], shown = 3): string {
+  if (names.length <= 1) return names[0] ?? ''
+  if (names.length > shown) return `${names.slice(0, shown - 1).join(', ')} y ${names.length - shown + 1} más`
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+}

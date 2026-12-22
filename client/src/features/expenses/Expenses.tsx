@@ -1,18 +1,25 @@
 import { useState } from 'react'
 import './expenses.css'
-import type { Expense, ExpensePerson } from '../../types'
+import type { Expense, ExpenseAccount, ExpensePerson } from '../../types'
 import ExpenseModal from './ExpenseModal'
 import PeopleModal from './PeopleModal'
 import PaymentModal from './PaymentModal'
 import Balances from './Balances'
+import AccountList from './AccountList'
+import AccountModal from './AccountModal'
+import { lockedPeople, summarizeAccount } from './accounts'
 import { formatCents } from './money'
 import { formatLocalDate } from '../calendar/dateUtils'
-import type { ExpenseInput, SaveResult } from './useExpenses'
+import type { AccountChanges, ExpenseInput, SaveResult } from './useExpenses'
 
 interface Props {
   room: string
   expenses: Expense[]
   people: ExpensePerson[]
+  accounts: ExpenseAccount[] | null   // null = servidor sin cuentas
+  onCreateAccount: (name: string, personIds: string[]) => Promise<SaveResult>
+  onUpdateAccount: (id: string, changes: AccountChanges) => Promise<SaveResult>
+  onDeleteAccount: (id: string) => void
   error: string | null
   onClearError: () => void
   onCreate: (input: ExpenseInput) => Promise<SaveResult>
@@ -33,12 +40,26 @@ function writePayer(room: string, id: string) {
   try { localStorage.setItem(payerKey(room), id) } catch { /* solo es una comodidad */ }
 }
 
-export default function Expenses({ room, expenses, people, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
+export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
   const [showPeople, setShowPeople] = useState(false)
   const [view, setView] = useState<'list' | 'balances'>('list')
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const [editingAccount, setEditingAccount] = useState<ExpenseAccount | 'new' | null>(null)
+
+  // Si otra persona borra la cuenta abierta, se vuelve a la lista.
+  const account = accounts?.find(a => a.id === accountId) ?? null
+  // Se olvida también lo abierto: si deshacen el borrado, no debe reaparecer solo.
+  if (accountId !== null && account === null) {
+    setAccountId(null)
+    setOpen(null)
+    setView('list')
+  }
+  const inList = accounts !== null && account === null
+  const expenses = account ? allExpenses.filter(e => e.account_id === account.id) : allExpenses
+  const people = account ? allPeople.filter(p => account.person_ids.includes(p.id)) : allPeople
   const hasPeople = people.some(p => !p.archived)
-  const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? '—'
+  const nameOf = (id: string) => allPeople.find(p => p.id === id)?.name ?? '—'
 
   const days: { date: string; items: Expense[] }[] = []
   for (const e of expenses) {
@@ -47,23 +68,54 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
     else days.push({ date: e.date, items: [e] })
   }
 
+  const inAccount = (input: ExpenseInput): ExpenseInput => account ? { ...input, account_id: account.id } : input
+
   function save(input: ExpenseInput) {
     writePayer(room, input.paid_by)
-    return open && open !== 'new' ? onUpdate(open.id, open.updated_at, input) : onCreate(input)
+    return open && open !== 'new' ? onUpdate(open.id, open.updated_at, inAccount(input)) : onCreate(inAccount(input))
+  }
+
+  function openAccount(id: string | null) {
+    setAccountId(id)
+    setOpen(null)
+    setView('list')
+    onClearError()
   }
 
   return (
     <div className="expenses">
-      <div className="expenses-bar">
-        <button type="button" className="btn-secondary" onClick={() => setShowPeople(true)}>
-          Personas · {people.filter(p => !p.archived).length}
-        </button>
-        <button type="button" className="btn-primary" disabled={!hasPeople} onClick={() => setOpen('new')}>
-          Añadir gasto
-        </button>
-      </div>
+      {inList ? (
+        <div className="expenses-bar">
+          <button type="button" className="btn-secondary" onClick={() => setShowPeople(true)}>
+            Personas · {allPeople.filter(p => !p.archived).length}
+          </button>
+          <button type="button" className="btn-primary" onClick={() => setEditingAccount('new')}>Nueva cuenta</button>
+        </div>
+      ) : account ? (
+        <>
+          <div className="expenses-bar expenses-account-head">
+            <button type="button" className="btn-ghost" onClick={() => openAccount(null)}>← Cuentas</button>
+            <h3>{account.name}</h3>
+            <button type="button" className="btn-secondary" onClick={() => setEditingAccount(account)}>Editar</button>
+          </div>
+          <div className="expenses-bar expenses-account-actions">
+            {account.closed
+              ? <p className="expense-settled">Cuenta cerrada: no admite gastos nuevos.</p>
+              : <button type="button" className="btn-primary" disabled={!hasPeople} onClick={() => setOpen('new')}>Añadir gasto</button>}
+          </div>
+        </>
+      ) : (
+        <div className="expenses-bar">
+          <button type="button" className="btn-secondary" onClick={() => setShowPeople(true)}>
+            Personas · {allPeople.filter(p => !p.archived).length}
+          </button>
+          <button type="button" className="btn-primary" disabled={!hasPeople} onClick={() => setOpen('new')}>
+            Añadir gasto
+          </button>
+        </div>
+      )}
 
-      {hasPeople && (
+      {!inList && hasPeople && (
         <div className="expenses-views" role="group" aria-label="Vista">
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>Gastos</button>
           <button type="button" aria-pressed={view === 'balances'} onClick={() => setView('balances')}>Saldos</button>
@@ -78,28 +130,37 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
       )}
 
       <div className="expenses-scroll">
-        {!hasPeople && (
+        {inList && (
+          <AccountList
+            accounts={accounts}
+            expenses={allExpenses}
+            people={allPeople}
+            onOpen={openAccount}
+            onNew={() => setEditingAccount('new')}
+          />
+        )}
+        {!inList && !hasPeople && !account && (
           <div className="expenses-empty">
             <p>Para apuntar gastos, añade primero a las personas entre las que se reparten.</p>
             <button type="button" className="btn-primary" onClick={() => setShowPeople(true)}>Añadir personas</button>
           </div>
         )}
-        {view === 'balances' && (
+        {!inList && view === 'balances' && (
           <Balances
             expenses={expenses}
             people={people}
-            onSettle={({ from, to, cents }) => onCreate({
+            onSettle={({ from, to, cents }) => onCreate(inAccount({
               kind: 'payment', description: '', amount_cents: cents, paid_by: from,
               date: formatLocalDate(new Date()), split_mode: 'exact', shares: [{ person_id: to, share_cents: cents }],
-            })}
+            }))}
           />
         )}
 
-        {view === 'list' && hasPeople && expenses.length === 0 && (
+        {!inList && view === 'list' && (hasPeople || account) && expenses.length === 0 && (
           <div className="expenses-empty"><p>Todavía no hay gastos.</p></div>
         )}
 
-        {view === 'list' && days.map(day => (
+        {!inList && view === 'list' && days.map(day => (
           <section key={day.date}>
             <h4 className="expenses-day">{dayLabel.format(new Date(`${day.date}T00:00:00Z`))}</h4>
             <ul className="expenses-list">
@@ -124,7 +185,7 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
         ))}
       </div>
 
-      {open && (open === 'new' || open.kind === 'expense') && (
+      {!inList && open && (open === 'new' || open.kind === 'expense') && (
         <ExpenseModal
           // La clave reinicia el formulario al cargar la versión del servidor.
           key={open === 'new' ? 'new' : `${open.id}:${open.updated_at}`}
@@ -139,7 +200,7 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
       )}
 
       {/* Los pagos para saldar no se editan: solo se pueden borrar. */}
-      {open && open !== 'new' && open.kind === 'payment' && (
+      {!inList && open && open !== 'new' && open.kind === 'payment' && (
         <PaymentModal
           title={`${nameOf(open.paid_by)} pagó ${formatCents(open.amount_cents)} a ${nameOf(open.shares[0]?.person_id)}`}
           onDelete={() => { onDelete(open.id); setOpen(null) }}
@@ -147,8 +208,23 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
         />
       )}
 
+      {editingAccount && (
+        <AccountModal
+          account={editingAccount === 'new' ? null : editingAccount}
+          people={allPeople}
+          locked={editingAccount === 'new' ? new Set() : lockedPeople(allExpenses, editingAccount)}
+          expenseCount={editingAccount === 'new' ? 0 : summarizeAccount(allExpenses, editingAccount.id).count}
+          onAddPerson={onAddPerson}
+          onCreate={onCreateAccount}
+          onUpdate={onUpdateAccount}
+          onDelete={onDeleteAccount}
+          onSaved={saved => { if (editingAccount === 'new') openAccount(saved.id) }}
+          onClose={() => setEditingAccount(null)}
+        />
+      )}
+
       {showPeople && (
-        <PeopleModal people={people} onAdd={onAddPerson} onUpdate={onUpdatePerson} onClose={() => setShowPeople(false)} />
+        <PeopleModal people={allPeople} onAdd={onAddPerson} onUpdate={onUpdatePerson} onClose={() => setShowPeople(false)} />
       )}
     </div>
   )
