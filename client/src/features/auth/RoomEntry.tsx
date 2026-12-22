@@ -32,6 +32,7 @@ interface AccessGranted {
   expensePeople?: ExpensePerson[]
   expenseAccounts?: ExpenseAccount[]
   expenseRecurrences?: ExpenseRecurrence[]
+  expensePersonDelete?: boolean
   session_token?: string
 }
 
@@ -76,7 +77,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
   function enter(sent: RememberedRoom, payload: AccessGranted) {
     rememberRoom(sent, payload.session_token)
     onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks,
-      { expenses: payload.expenses ?? [], people: payload.expensePeople ?? [], accounts: payload.expenseAccounts, recurrences: payload.expenseRecurrences })
+      { expenses: payload.expenses ?? [], people: payload.expensePeople ?? [], accounts: payload.expenseAccounts, recurrences: payload.expenseRecurrences, personDelete: payload.expensePersonDelete })
   }
 
   function handleEnterSaved(saved: RememberedRoom) {

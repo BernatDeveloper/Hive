@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Expense } from '../../types'
-import { lockedPeople, memberNames, roomCandidates, summarizeAccount } from './accounts'
+import type { Expense, ExpenseRecurrence } from '../../types'
+import { deleteBlocker, lockedPeople, memberNames, roomCandidates, summarizeAccount } from './accounts'
 
 const expense = (account_id: string, amount_cents: number, paid_by: string, to: string[], kind: Expense['kind'] = 'expense') => ({
   account_id, amount_cents, paid_by, kind,
@@ -39,5 +39,25 @@ describe('cuentas', () => {
     expect(memberNames(['Ana'])).toBe('Ana')
     expect(memberNames(['Ana', 'Luis', 'Pau'])).toBe('Ana, Luis y Pau')
     expect(memberNames(['Ana', 'Luis', 'Pau', 'Eva'])).toBe('Ana, Luis y 2 más')
+  })
+})
+
+describe('eliminar personas', () => {
+  const account = (person_ids: string[]) => ({ id: 'a', room: 'r', name: 'A', closed: false, person_ids, created_at: '' })
+  const list = [expense('a', 1000, 'ana', ['luis'])]
+
+  it('quien paga o tiene parte no se puede', () => {
+    expect(deleteBlocker('ana', list, [], [])).not.toBeNull()
+    expect(deleteBlocker('luis', list, [], [])).not.toBeNull()
+  })
+
+  it('tampoco en un gasto que se repite o sola en una cuenta', () => {
+    const recurrence = { paid_by: 'eva', shares: [] } as unknown as ExpenseRecurrence
+    expect(deleteBlocker('eva', [], [recurrence], [])).not.toBeNull()
+    expect(deleteBlocker('pau', [], [], [account(['pau'])])).not.toBeNull()
+  })
+
+  it('sin nada colgando sí, aunque esté en una cuenta con más gente', () => {
+    expect(deleteBlocker('pau', list, [], [account(['ana', 'pau'])])).toBeNull()
   })
 })

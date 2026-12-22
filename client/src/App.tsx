@@ -22,6 +22,7 @@ interface AccessGranted {
   expensePeople?: ExpensePerson[]
   expenseAccounts?: ExpenseAccount[]
   expenseRecurrences?: ExpenseRecurrence[]
+  expensePersonDelete?: boolean
   session_token?: string
 }
 
@@ -99,7 +100,7 @@ export default function App() {
         setInitialListItems(p.listItems)
         setInitialNotes(p.notes)
         setInitialBookmarks(p.bookmarks)
-        setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences })
+        setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences, personDelete: p.expensePersonDelete })
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {

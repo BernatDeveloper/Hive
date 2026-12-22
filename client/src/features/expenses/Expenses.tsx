@@ -10,7 +10,7 @@ import { usedTags } from './summary'
 import AccountList from './AccountList'
 import RecurrenceList from './RecurrenceList'
 import AccountModal from './AccountModal'
-import { lockedPeople, summarizeAccount } from './accounts'
+import { deleteBlocker, lockedPeople, summarizeAccount } from './accounts'
 import { formatCents } from './money'
 import { formatLocalDate } from '../calendar/dateUtils'
 import type { AccountChanges, ExpenseInput, RecurrenceChanges, SaveResult } from './useExpenses'
@@ -34,6 +34,7 @@ interface Props {
   onDelete: (id: string) => void
   onAddPerson: (name: string) => Promise<SaveResult>
   onUpdatePerson: (id: string, changes: { name?: string; archived?: boolean }) => Promise<SaveResult>
+  onDeletePerson?: (id: string) => Promise<SaveResult>
 }
 
 const dayLabel = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -47,7 +48,7 @@ function writePayer(room: string, id: string) {
   try { localStorage.setItem(payerKey(room), id) } catch { /* solo es una comodidad */ }
 }
 
-export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, recurrences, onUpdateRecurrence, onDeleteRecurrence, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
+export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, recurrences, onUpdateRecurrence, onDeleteRecurrence, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson, onDeletePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
   const [editingRecurrence, setEditingRecurrence] = useState<ExpenseRecurrence | null>(null)
   const [showPeople, setShowPeople] = useState(false)
@@ -267,7 +268,14 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
       )}
 
       {showPeople && (
-        <PeopleModal people={allPeople} onAdd={onAddPerson} onUpdate={onUpdatePerson} onClose={() => setShowPeople(false)} />
+        <PeopleModal
+          people={allPeople}
+          onAdd={onAddPerson}
+          onUpdate={onUpdatePerson}
+          onDelete={onDeletePerson}
+          blockerOf={id => deleteBlocker(id, allExpenses, recurrences ?? [], accounts ?? [])}
+          onClose={() => setShowPeople(false)}
+        />
       )}
     </div>
   )

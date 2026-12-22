@@ -11,14 +11,18 @@ interface Props {
   onAdd: (name: string) => Promise<SaveResult>
   onUpdate: (id: string, changes: { name?: string; archived?: boolean }) => Promise<SaveResult>
   onClose: () => void
+  // Sin ellas, el servidor aún no sabe eliminar personas.
+  onDelete?: (id: string) => Promise<SaveResult>
+  blockerOf: (id: string) => string | null
 }
 
 // Personas del reparto. No son los dispositivos de la sala: aquí se apunta a
 // cualquiera con quien se compartan gastos, haya entrado en la app o no.
-export default function PeopleModal({ people, onAdd, onUpdate, onClose }: Props) {
+export default function PeopleModal({ people, onAdd, onUpdate, onClose, onDelete, blockerOf }: Props) {
   const online = useConnection() === 'connected'
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const sheetRef = useSwipeToDismiss(onClose)
 
@@ -64,7 +68,9 @@ export default function PeopleModal({ people, onAdd, onUpdate, onClose }: Props)
         {message && <p className="field-error" role="alert">{message}</p>}
 
         <ul className="expense-people">
-          {people.map(p => (
+          {people.map(p => {
+            const blocker = onDelete ? blockerOf(p.id) : null
+            return (
             <li key={p.id} className={p.archived ? 'is-archived' : ''}>
               <span className="expense-avatar" style={{ background: p.color ?? 'var(--primary)', color: p.color ? readableTextColor(p.color) : 'var(--primary-text)' }}>
                 {p.name.charAt(0)}
@@ -76,15 +82,36 @@ export default function PeopleModal({ people, onAdd, onUpdate, onClose }: Props)
                 </form>
               ) : (
                 <>
-                  <span className="expense-person-name">{p.name}{p.archived && <small> · archivada</small>}</span>
-                  <button type="button" className="btn-ghost" disabled={!online} onClick={() => setEditing({ id: p.id, name: p.name })}>Renombrar</button>
-                  <button type="button" className="btn-ghost" disabled={!online} onClick={() => run(onUpdate(p.id, { archived: !p.archived }))}>
-                    {p.archived ? 'Recuperar' : 'Archivar'}
-                  </button>
+                  <span className={`expense-person-name${deleting === p.id && !blocker ? ' is-asking' : ''}`}>
+                    {deleting === p.id && !blocker ? `¿Eliminar a ${p.name}?` : p.name}
+                    {p.archived && deleting !== p.id && <small> · archivada</small>}
+                    {blocker && <small className="expense-person-reason">{blocker}</small>}
+                  </span>
+                  {deleting === p.id && onDelete && !blocker ? (
+                    <>
+                      <button type="button" className="btn-ghost" onClick={() => setDeleting(null)}>Cancelar</button>
+                      <button type="button" className="btn-danger" disabled={!online} onClick={() => { setDeleting(null); void run(onDelete(p.id)) }}>Eliminar</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="btn-ghost" disabled={!online} onClick={() => setEditing({ id: p.id, name: p.name })}>Renombrar</button>
+                      <button type="button" className="btn-ghost" disabled={!online} onClick={() => run(onUpdate(p.id, { archived: !p.archived }))}>
+                        {p.archived ? 'Recuperar' : 'Archivar'}
+                      </button>
+                      {onDelete && !blocker && (
+                        <button type="button" className="btn-ghost expense-person-delete" disabled={!online} aria-label={`Eliminar a ${p.name}`} title="Eliminar" onClick={() => setDeleting(p.id)}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
+                          </svg>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </>
               )}
             </li>
-          ))}
+            )
+          })}
         </ul>
       </div>
     </div>
