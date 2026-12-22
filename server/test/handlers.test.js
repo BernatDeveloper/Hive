@@ -62,7 +62,7 @@ test('join-room: contraseña correcta vs incorrecta', async () => {
   const granted = await once(s, 'access-granted')
   assert.deepEqual(
     Object.keys(granted).sort(),
-    ['events', 'expenseAccounts', 'expenseRecurrences', 'expensePeople', 'expenses', 'lists', 'listItems', 'notes', 'bookmarks', 'room', 'session_token'].sort(),
+    ['events', 'expenseAccounts', 'expenseRecurrences', 'expensePersonDelete', 'expensePeople', 'expenses', 'lists', 'listItems', 'notes', 'bookmarks', 'room', 'session_token'].sort(),
   )
 })
 

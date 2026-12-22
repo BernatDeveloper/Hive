@@ -1,11 +1,11 @@
 import {
-  getExpensePeople, createExpensePerson, updateExpensePerson,
+  getExpensePeople, createExpensePerson, updateExpensePerson, deleteExpensePerson,
   getExpense, createExpense, updateExpense, deleteExpense,
   getExpenseAccount, createExpenseAccount, updateExpenseAccount, deleteExpenseAccount,
   isDefaultAccount, useDefaultAccount, peopleWithExpenses,
   createRecurrence, getRecurrence, updateRecurrence, deleteRecurrence, hasExpenseOn, getRoom,
 } from '../db/index.js'
-import { stash } from '../services/undo.js'
+import { stash, pendingEntries } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
 import { MAX, str, isObject } from './validate.js'
@@ -200,6 +200,25 @@ function parseName(room, value, ownId) {
   return taken ? { error: 'Ya hay una persona con ese nombre' } : { name }
 }
 
+const DELETE_BLOCKED = {
+  expenses: 'Tiene gastos o pagos apuntados: puedes archivarla',
+  recurrence: 'Está en un gasto que se repite: puedes archivarla',
+  'sole-member': 'Es la única participante de una cuenta: añade antes a otra persona',
+  undo: 'Se acaba de borrar algo suyo que aún se puede deshacer. Prueba en unos segundos',
+}
+
+// Deshacer un borrado reciente necesita que sus personas sigan existiendo.
+function awaitingUndo(room, personId) {
+  const has = ({ paid_by, shares }) => paid_by === personId || shares.some(s => s.person_id === personId)
+  return pendingEntries(room).some(entry => {
+    if (entry.kind === 'expense') return has(entry.expense)
+    if (entry.kind === 'expense-recurrence') return has(entry.recurrence)
+    if (entry.kind !== 'expense-account') return false
+    const { personIds, expenses, recurrences } = entry.deleted
+    return personIds.includes(personId) || expenses.some(has) || recurrences.some(has)
+  })
+}
+
 // Con ack responde al emisor; sin él (escritura encolada sin conexión) los
 // errores llegan por `expense-error` para que no se pierdan en silencio.
 function reject(socket, ack, message) {
@@ -231,6 +250,17 @@ export function registerExpenseHandlers(io, socket) {
     if (!person) return ack?.({ status: 'not-found' })
     broadcast(io, room, 'expense-person-updated', person)
     ack?.({ status: 'ok', person })
+  })
+
+  safeAuthedOn(socket, 'delete-expense-person', 'expense-error', { message: 'No se pudo eliminar la persona' }, ({ room, id }, ack) => {
+    if (!str(id, MAX.id)) return
+    if (awaitingUndo(room, id)) return reject(socket, ack, DELETE_BLOCKED.undo)
+    const result = deleteExpensePerson(room, id)
+    if (!result) return ack?.({ status: 'not-found' })
+    if (result.blocked) return reject(socket, ack, DELETE_BLOCKED[result.blocked])
+    broadcast(io, room, 'expense-person-deleted', id)
+    for (const accountId of result.accountIds) broadcast(io, room, 'expense-account-updated', getExpenseAccount(room, accountId))
+    ack?.({ status: 'ok' })
   })
 
   safeAuthedOn(socket, 'create-expense', 'expense-error', { message: 'No se pudo guardar el gasto' }, ({ room, expense, editor_name, editor_color }, ack) => {

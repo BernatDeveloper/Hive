@@ -36,6 +36,25 @@ export function updateExpensePerson(room, id, { name, archived }) {
   return row ? toClientPerson(row) : null
 }
 
+// Solo se borra a quien no deja nada colgando: ni gastos o pagos, ni gastos que
+// se repiten, ni una cuenta sin participantes. Devuelve null si no es de la sala,
+// `{ blocked }` con el motivo, o `{ accountIds }` con las cuentas de las que sale.
+export function deleteExpensePerson(room, id) {
+  if (!db.prepare('SELECT 1 FROM expense_person WHERE id = ? AND room = ?').get(id, room)) return null
+  const used = db.prepare(`
+    SELECT 1 FROM expense WHERE paid_by = ?
+    UNION SELECT 1 FROM expense_share WHERE person_id = ?
+  `).get(id, id)
+  if (used) return { blocked: 'expenses' }
+  if (getRecurrences(room).some(r => r.paid_by === id || r.shares.some(s => s.person_id === id))) {
+    return { blocked: 'recurrence' }
+  }
+  const accountIds = db.prepare('SELECT account_id FROM expense_account_person WHERE person_id = ?').all(id).map(r => r.account_id)
+  if (accountIds.some(accountId => personIdsOf(accountId).length === 1)) return { blocked: 'sole-member' }
+  db.prepare('DELETE FROM expense_person WHERE id = ?').run(id) // sale de sus cuentas en cascada
+  return { accountIds }
+}
+
 export function getExpense(room, id) {
   const row = db.prepare('SELECT * FROM expense WHERE id = ? AND room = ?').get(id, room)
   return row ? { ...row, shares: sharesOf(row.id) } : null
