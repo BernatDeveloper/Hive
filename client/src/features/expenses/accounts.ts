@@ -25,7 +25,13 @@ export function lockedPeople(expenses: Expense[], account: ExpenseAccount): Set<
 
 // Por qué una persona no se puede eliminar (null = sí se puede). El servidor lo
 // comprueba igualmente.
-export function deleteBlocker(personId: string, expenses: Expense[], recurrences: ExpenseRecurrence[], accounts: ExpenseAccount[]): string | null {
+export function deleteBlocker(
+  person: { id: string; name: string }, members: { name: string }[],
+  expenses: Expense[], recurrences: ExpenseRecurrence[], accounts: ExpenseAccount[],
+): string | null {
+  const personId = person.id
+  const key = nameKey(person.name)
+  if (key !== 'invitado' && members.some(m => nameKey(m.name) === key)) return 'Está en la sala'
   const uses = ({ paid_by, shares }: Pick<Expense, 'paid_by' | 'shares'>) =>
     paid_by === personId || shares.some(s => s.person_id === personId)
   if (expenses.some(uses)) return 'Con gastos'

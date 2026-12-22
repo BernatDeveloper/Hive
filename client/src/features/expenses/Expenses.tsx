@@ -273,7 +273,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
           onAdd={onAddPerson}
           onUpdate={onUpdatePerson}
           onDelete={onDeletePerson}
-          blockerOf={id => deleteBlocker(id, allExpenses, recurrences ?? [], accounts ?? [])}
+          blockerOf={person => deleteBlocker(person, roomMembers, allExpenses, recurrences ?? [], accounts ?? [])}
           onClose={() => setShowPeople(false)}
         />
       )}
