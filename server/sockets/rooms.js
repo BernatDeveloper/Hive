@@ -144,7 +144,7 @@ export function registerRoomHandlers(io, socket) {
   safeOn(socket, 'change-room-password', 'room-error', 'No se pudo cambiar la contraseña', async (payload, ack) => {
     if (typeof ack !== 'function') return
     const fail = error => ack({ ok: false, error })
-    const { name, currentPassword, newPassword, device_id } = payload ?? {}
+    const { name, currentPassword, newPassword, device_id, pushEndpoint } = payload ?? {}
     if (!str(name, MAX.roomName) || !isAuthedFor(socket, name)) return fail('No estás dentro de esta sala')
     if (tooManyAttempts(socket)) return fail(RATE_LIMITED)
     if (!str(currentPassword, MAX.password)) return fail(WRONG_CURRENT)
@@ -161,7 +161,8 @@ export function registerRoomHandlers(io, socket) {
     if (hash === null) return fail(BUSY)
 
     // A partir de aquí todo es síncrono: nadie se cuela entre medias.
-    if (!replacePasswordHash(name, current.passwordHash, hash)) {
+    const keepEndpoint = str(pushEndpoint, MAX.pushEndpoint) ? pushEndpoint : null
+    if (!replacePasswordHash(name, current.passwordHash, hash, keepEndpoint)) {
       return fail('La contraseña ha cambiado mientras tanto')
     }
     revokeOthers(io, name, socket)

@@ -15,6 +15,10 @@ export function hasPushSubscription(endpoint) {
   return !!db.prepare('SELECT 1 FROM push_subscription WHERE endpoint = ?').get(endpoint)
 }
 
+export function isSubscribedToRoom(room, endpoint) {
+  return !!db.prepare('SELECT 1 FROM push_subscription WHERE room = ? AND endpoint = ?').get(room, endpoint)
+}
+
 export function deletePushSubscription(endpoint) {
   db.prepare('DELETE FROM push_subscription WHERE endpoint = ?').run(endpoint)
 }

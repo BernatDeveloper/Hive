@@ -16,6 +16,7 @@ import SelectPopover from '../../shared/SelectPopover'
 import DiscardDialog from '../../shared/DiscardDialog'
 import { useDiscardGuard } from '../../shared/useDiscardGuard'
 import { hasChanges } from '../../shared/hasChanges'
+import ChangePasswordDialog from './ChangePasswordDialog'
 
 const IDENTITY_COLOR_OPTIONS: ColorOption[] = IDENTITY_COLORS.map(c => ({ value: c, name: IDENTITY_COLOR_NAMES[c] ?? c }))
 
@@ -38,6 +39,14 @@ const IconLogOut = () => (
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
     <polyline points="16 17 21 12 16 7"/>
     <line x1="21" y1="12" x2="9" y2="12"/>
+  </svg>
+)
+
+const IconKey = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="7.5" cy="15.5" r="5.5"/>
+    <path d="M11.4 11.6 21 2"/>
+    <path d="m16 7 3 3"/>
   </svg>
 )
 
@@ -138,11 +147,19 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
 
   useEffect(() => {
     let cancelled = false
-    getCurrentSubscription().then(sub => {
-      if (!cancelled) setPushEnabled(!!sub)
+    getCurrentSubscription().then(async sub => {
+      if (!sub) return
+      // La suscripción del navegador no basta: el servidor la borra al cambiar
+      // la contraseña, y puede ser de otra sala. Sin respuesta, se da por buena.
+      const enabled = await socket.timeout(5000)
+        .emitWithAck('push-status', { room: room.name, endpoint: sub.endpoint })
+        .then((res: { subscribed: boolean }) => res.subscribed, () => true)
+      if (!cancelled) setPushEnabled(enabled)
     })
     return () => { cancelled = true }
-  }, [])
+  }, [room.name])
+
+  const [changingPassword, setChangingPassword] = useState(false)
 
   async function togglePush() {
     setPushLoading(true)
@@ -302,6 +319,10 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
               <span>Exportar calendario (.ics)</span>
               <IconDownload />
             </button>
+            <button type="button" className="settings-row" onClick={() => setChangingPassword(true)}>
+              <span>Cambiar contraseña</span>
+              <IconKey />
+            </button>
             <button type="button" className="settings-row" onClick={() => applyPreset('light')}>
               <span>Restablecer colores</span>
               <IconRefresh />
@@ -322,6 +343,7 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
           </div>
         </div>
       </div>
+      {changingPassword && <ChangePasswordDialog roomName={room.name} onClose={() => setChangingPassword(false)} />}
       {guard.confirming && <DiscardDialog onKeepEditing={guard.keepEditing} onDiscard={guard.discard} />}
     </>
   )

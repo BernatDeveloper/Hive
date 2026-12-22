@@ -54,15 +54,15 @@ export function hasPasswordHash(name, hash) {
 }
 
 // Cambia la contraseña y anula todo lo que se concedió con la anterior:
-// sesiones y avisos push. Solo si el hash sigue siendo el que se verificó
+// sesiones y avisos push (salvo el del dispositivo que hace el cambio). Solo si el hash sigue siendo el que se verificó
 // (dos cambios a la vez no se pisan).
-export function replacePasswordHash(name, oldHash, newHash) {
+export function replacePasswordHash(name, oldHash, newHash, keepEndpoint = null) {
   return db.transaction(() => {
     const info = db.prepare('UPDATE room SET password_hash = ? WHERE name = ? AND password_hash = ?')
       .run(newHash, name, oldHash)
     if (info.changes === 0) return false
     db.prepare('DELETE FROM room_session WHERE room = ?').run(name)
-    db.prepare('DELETE FROM push_subscription WHERE room = ?').run(name)
+    db.prepare('DELETE FROM push_subscription WHERE room = ? AND endpoint IS NOT ?').run(name, keepEndpoint)
     return true
   })()
 }

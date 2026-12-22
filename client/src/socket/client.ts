@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client'
 import { getIdentity, getDeviceId } from '../features/identity/identity'
-import { parseRememberedRoom, toRemembered } from './session'
+import { parseRememberedRoom, toRemembered, wasReplaced } from './session'
 import type { RememberedRoom } from './session'
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001'
@@ -54,7 +54,35 @@ export function leaveRoom(name: string) {
 // Reintenta entrar en la sala de esta sesión (ver useRoomLost).
 export function rejoinRoom() {
   if (!socket.connected || !currentRoom) return
-  socket.emit('join-room', buildJoinPayload(latestCredentials(currentRoom.name) ?? currentRoom))
+  currentRoom = latestCredentials(currentRoom.name) ?? currentRoom
+  socket.emit('join-room', buildJoinPayload(currentRoom))
+}
+
+// ¿Ha guardado otra pestaña credenciales más nuevas que las de esta?
+export function hasNewerCredentials(): boolean {
+  return wasReplaced(currentRoom, getStoredRoom())
+}
+
+export type ChangePasswordResult = { ok: true } | { ok: false; error: string }
+
+const NO_CONNECTION = 'Sin conexión. Inténtalo cuando vuelva.'
+// El servidor pudo aplicar el cambio y perderse la respuesta.
+const NO_ANSWER = 'No ha llegado la respuesta. Puede que la contraseña haya cambiado: si te saca de la sala, entra con la nueva.'
+
+// No pasa por la cola offline: un cambio de contraseña no debe aplicarse más tarde.
+export async function changeRoomPassword(name: string, currentPassword: string, newPassword: string, pushEndpoint?: string): Promise<ChangePasswordResult> {
+  if (!socket.connected) return { ok: false, error: NO_CONNECTION }
+  let res: { ok: true; session_token: string } | { ok: false; error: string }
+  try {
+    res = await socket.timeout(10_000).emitWithAck('change-room-password', {
+      name, currentPassword, newPassword, device_id: getDeviceId(), pushEndpoint,
+    })
+  } catch {
+    return { ok: false, error: NO_ANSWER }
+  }
+  if (!res.ok) return res
+  rememberRoom({ name, token: res.session_token })
+  return { ok: true }
 }
 
 // Lee la sala guardada SIN tocar `currentRoom` (el re-join automático en

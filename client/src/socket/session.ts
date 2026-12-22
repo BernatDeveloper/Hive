@@ -21,3 +21,10 @@ export function parseRememberedRoom(raw: string | null): RememberedRoom | null {
 export function toRemembered(sent: RememberedRoom, sessionToken: string | undefined): RememberedRoom {
   return sessionToken ? { name: sent.name, token: sessionToken } : sent
 }
+
+// Otra pestaña de este dispositivo ha guardado credenciales nuevas de la misma
+// sala (p. ej. ha cambiado la contraseña): hay que entrar con esas, no salir.
+export function wasReplaced(current: RememberedRoom | null, stored: RememberedRoom | null): boolean {
+  if (!current || !stored || current.name !== stored.name) return false
+  return JSON.stringify(current) !== JSON.stringify(stored)
+}

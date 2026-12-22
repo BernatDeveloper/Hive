@@ -186,3 +186,6 @@ a.settings-row { text-decoration: none; color: inherit; }
 
 .settings-row--danger { color: var(--danger); }
 .settings-row--danger:hover { background: rgba(255, 59, 48, 0.08); }
+
+.settings-password-text { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+.modal .auth-form label { display: flex; flex-direction: column; gap: 0.45rem; }
