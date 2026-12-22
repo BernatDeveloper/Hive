@@ -1,4 +1,5 @@
 import HiveLogo from '../../shared/HiveLogo'
+import InstallButton from '../../shared/InstallButton'
 
 interface Props {
   onCreate: () => void
@@ -36,6 +37,7 @@ export default function HomeScreen({ onCreate, onJoin, notice, noticeTone = 'err
           <button className="btn-secondary" onClick={onJoin}>
             Unirse a sala existente
           </button>
+          <InstallButton />
         </div>
 
         <p className="auth-model-notice">
