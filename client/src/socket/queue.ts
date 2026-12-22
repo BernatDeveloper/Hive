@@ -1,5 +1,5 @@
 import { socket } from './client'
-import { roomOf, splitByRoom } from './queueRooms'
+import { coalesce, roomOf, splitByRoom } from './queueRooms'
 
 // Cola de escrituras para cuando no hay conexión (o el socket reconectó pero
 // aún no ha vuelto a hacer join-room). Al recibir `access-granted` se vacía en
@@ -9,6 +9,9 @@ interface Pending { event: string; payload: unknown }
 const queue: Pending[] = []
 let authedRoom: string | null = null
 const listeners = new Set<() => void>()
+// Salas perdidas o abandonadas: lo que se escriba al desmontar la pantalla (un
+// guardado a medias) no debe quedar en la cola.
+const dropped = new Set<string>()
 
 function notify() { for (const fn of listeners) fn() }
 
@@ -23,11 +26,17 @@ function ready(payload: unknown): boolean {
   return socket.connected && authedRoom !== null && roomOf(payload) === authedRoom
 }
 
+function enqueue(event: string, payload: unknown) {
+  const room = roomOf(payload)
+  if (room !== null && dropped.has(room)) return
+  queue.splice(0, queue.length, ...coalesce(queue, { event, payload }))
+  notify()
+}
+
 // Escritura sin ack: se envía ya si hay conexión, o se encola.
 export function emitWrite(event: string, payload: unknown): void {
   if (ready(payload)) { socket.emit(event, payload); return }
-  queue.push({ event, payload })
-  notify()
+  enqueue(event, payload)
 }
 
 // Escritura con ack: online → promesa real (timeout 5s); offline → encola sin
@@ -38,8 +47,7 @@ export function emitWriteAck<T>(event: string, payload: unknown, whenQueued: T):
       socket.timeout(5000).emit(event, payload, (_err: unknown, res: T) => resolve(res ?? whenQueued))
     })
   }
-  queue.push({ event, payload })
-  notify()
+  enqueue(event, payload)
   return Promise.resolve(whenQueued)
 }
 
@@ -58,9 +66,10 @@ export function holdWrites(): void { authedRoom = null }
 
 // Sin acceso a la sala, lo pendiente no debe enviarse ni al volver a entrar.
 export function clearQueue(room: string): void {
+  dropped.add(room)
   queue.splice(0, queue.length, ...splitByRoom(queue, room).rest)
   notify()
 }
 
-socket.on('access-granted', (payload: { room: { name: string } }) => { authedRoom = payload.room.name; flush() })
+socket.on('access-granted', (payload: { room: { name: string } }) => { authedRoom = payload.room.name; dropped.delete(authedRoom); flush() })
 socket.on('disconnect', () => { authedRoom = null })

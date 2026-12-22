@@ -358,7 +358,7 @@ Por capas. El límite de intentos de acceso solo frena que se adivinen contrase�
 **Notas** (`update-note`) y **eventos únicos** (`update-event` sin
 `recurrence_id`) usan el mismo patrón, por `updated_at`:
 - El cliente guarda con la versión base sobre la que empezó a editar
-  (`baseRef` en `Notes.tsx`; `event.updated_at` al abrir `EventModal`, enviado
+  (`baseRef` en `Notes.tsx`, resuelta por `features/notes/noteSaver.ts`; `event.updated_at` al abrir `EventModal`, enviado
   como `expected_updated_at`)
 - El servidor (`db/notes.js` / `db/events.js`) compara esa versión con la
   actual:
@@ -369,6 +369,14 @@ Por capas. El límite de intentos de acceso solo frena que se adivinen contrase�
     al emisor; eventos emiten **`event-conflict` (`{ current }`) solo al
     emisor** (no hay ack en `update-event`)
   - sin versión base → last-write-wins (compatibilidad)
+- Notas: `noteSaver` (instanciado en `useNotes`, sobrevive a salir del módulo)
+  mantiene un solo guardado en vuelo por nota, encadena el siguiente sobre la
+  versión devuelta, guarda como borrador lo no confirmado y reconoce como
+  propios los envíos sin respuesta cuando vuelven en `note-updated`. Lo
+  pendiente del temporizador se envía al cambiar de nota, salir del módulo o
+  esconder la app. En la cola offline, los `update-note` de una misma nota se
+  funden (texto más reciente, versión base original). Ante un conflicto se
+  puede "Guardar lo mío" o "Cargar la versión actual"
 - Notas: un editor sin cambios sin guardar adopta en vivo las ediciones ajenas
   (lector en tiempo real). Eventos: el modal ya se cierra al guardar
   (optimista), así que el conflicto llega después — `Calendar.tsx` muestra un
@@ -430,7 +438,7 @@ No existe `room_style.event_colors` (eliminado): no hay nada que gestionar en Aj
    - Al entrar con éxito (crear o unirse) la sala queda **guardada** en `localStorage['rememberedRooms']` (`{ rooms, last }`, `rememberRoom` en `socket/client.ts`) como `{ name, token }`, **sin la contraseña** (`socket/session.ts`: una contraseña antigua se usa una vez y se cambia por el token; contra un servidor que aún no da tokens se conserva). El antiguo `rememberedRoom` (una sola sala) se migra solo. Al abrir la app, `App.tsx` entra en la última usada (pantalla "Entrando a tu sala…"); si el servidor la rechaza se muestra el inicio con el motivo, y solo se olvida si el rechazo es por credenciales
    - **Salas guardadas** (`HomeScreen`): lista "Tus salas", un toque para entrar; "×" la quita (pide confirmar; emite `leave-room` con su token)
    - **Cambiar de sala** (pulsar el nombre en el header, o en Ajustes): `switchRoom()` emite `leave-room` sin token — el socket deja de recibir de esa sala, y la sesión y los avisos se conservan. **"Salir de la sala"** (`leaveRoom()`) borra sesión y avisos y la quita de la lista
-   - La cola offline (`socket/queue.ts` + `queueRooms.ts`) es **por sala**: cada escritura solo se envía estando dentro de la suya, así que lo pendiente de A sale al volver a A (mientras la app siga abierta; la cola vive en memoria). Perder el acceso o salir vacía solo lo de esa sala
+   - La cola offline (`socket/queue.ts` + `queueRooms.ts`) es **por sala**: cada escritura solo se envía estando dentro de la suya, así que lo pendiente de A sale al volver a A (mientras la app siga abierta; la cola vive en memoria). Perder el acceso o salir vacía solo lo de esa sala, y descarta lo que se escriba para ella hasta volver a entrar
 5. Dashboard: grid de módulos (Calendario, Listas, Notas, Marcadores y Gastos)
    - **Gastos**: antes de apuntar hay que añadir personas (`PeopleModal`: añadir, renombrar, archivar; requiere conexión). Lista por fecha; alta y edición en `ExpenseModal` (importe con coma o punto, pagador —preseleccionado el último usado, `localStorage['lastPayer:<room>']`—, reparto a partes iguales o por importes exactos). Conflicto de edición: aviso y "Cargar sus cambios". Borrado con deshacer. Limitación: una edición hecha sin conexión que entre en conflicto se descarta sin aviso. Pestaña **Saldos**: saldo de cada persona (calculado en el cliente, `balances.ts`; no se guarda) y pagos sugeridos para quedar a cero (como mucho n−1). "Marcar como pagado" (con confirmación; requiere conexión) crea un gasto `kind: 'payment'`, que aparece en la lista y solo se puede borrar
 6. Click en módulo → abre el módulo (← Dashboard para volver; en móvil, el header muestra un menú hamburguesa con Ajustes/Salir)
