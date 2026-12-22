@@ -25,6 +25,7 @@ interface Props {
   events: Event[]
   onClose: () => void
   onLeave: () => void
+  onSwitch: () => void
 }
 
 const IconRefresh = () => (
@@ -47,6 +48,15 @@ const IconKey = () => (
     <circle cx="7.5" cy="15.5" r="5.5"/>
     <path d="M11.4 11.6 21 2"/>
     <path d="m16 7 3 3"/>
+  </svg>
+)
+
+const IconSwitch = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m17 3 4 4-4 4"/>
+    <path d="M3 7h18"/>
+    <path d="m7 21-4-4 4-4"/>
+    <path d="M21 17H3"/>
   </svg>
 )
 
@@ -92,7 +102,7 @@ const TIMEZONES: string[] = (() => {
 })()
 const TIMEZONE_OPTIONS = TIMEZONES.map(tz => ({ value: tz, label: tz }))
 
-export default function RoomSettings({ room, events, onClose, onLeave }: Props) {
+export default function RoomSettings({ room, events, onClose, onLeave, onSwitch }: Props) {
   const [colors, setColors] = useState({
     primary_color: room.primary_color ?? PRESETS.light.primary_color,
     background_color: room.background_color ?? PRESETS.light.background_color,
@@ -329,6 +339,10 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
               <span>Política de privacidad</span>
               <IconExternal />
             </a>
+            <button type="button" className="settings-row" onClick={onSwitch}>
+              <span>Cambiar de sala</span>
+              <IconSwitch />
+            </button>
             <button type="button" className="settings-row settings-row--danger" onClick={onLeave}>
               <span>Salir de la sala</span>
               <IconLogOut />

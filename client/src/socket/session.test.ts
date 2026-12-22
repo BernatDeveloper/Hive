@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseRememberedRoom, toRemembered, wasReplaced } from './session'
+import { parseRememberedRoom, toRemembered, wasReplaced, parseSavedRooms, upsertRoom, removeRoom } from './session'
 
 describe('parseRememberedRoom', () => {
   it('lee una sesión con token', () => {
@@ -40,5 +40,35 @@ describe('wasReplaced', () => {
     expect(wasReplaced(current, { name: 'otra', token: 'b' })).toBe(false)
     expect(wasReplaced(current, null)).toBe(false)
     expect(wasReplaced(null, { name: 'sala', token: 'b' })).toBe(false)
+  })
+})
+
+describe('salas guardadas', () => {
+  const casa = { name: 'casa', token: 'a' }
+  const piso = { name: 'piso', token: 'b' }
+  const two = { rooms: [casa, piso], last: 'piso' }
+
+  it('lee la lista guardada', () => {
+    expect(parseSavedRooms(JSON.stringify(two), null)).toEqual(two)
+  })
+  it('migra la sala única de la versión anterior', () => {
+    expect(parseSavedRooms(null, JSON.stringify(casa))).toEqual({ rooms: [casa], last: 'casa' })
+  })
+  it('con lista guardada no resucita el dato antiguo', () => {
+    expect(parseSavedRooms('{"rooms":[],"last":null}', JSON.stringify(casa))).toEqual({ rooms: [], last: null })
+  })
+  it('descarta entradas que no sirven', () => {
+    expect(parseSavedRooms('{"rooms":[{"name":"x"},null,{"name":"casa","token":"a"}],"last":"x"}', null))
+      .toEqual({ rooms: [casa], last: null })
+    expect(parseSavedRooms('no-json', null)).toEqual({ rooms: [], last: null })
+  })
+  it('guardar añade al final o actualiza en su sitio, y marca la última', () => {
+    expect(upsertRoom({ rooms: [casa], last: 'casa' }, piso)).toEqual(two)
+    expect(upsertRoom(two, { name: 'casa', token: 'z' }))
+      .toEqual({ rooms: [{ name: 'casa', token: 'z' }, piso], last: 'casa' })
+  })
+  it('quitar olvida también que era la última', () => {
+    expect(removeRoom(two, 'piso')).toEqual({ rooms: [casa], last: null })
+    expect(removeRoom(two, 'casa')).toEqual({ rooms: [piso], last: 'piso' })
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './auth.css'
-import { socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from '../../socket'
+import { socket, rememberRoom, forgetRoom, leaveRoom, clearQueue, getStoredRooms, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from '../../socket'
+import type { RememberedRoom } from '../../socket/session'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
 import HomeScreen from './HomeScreen'
 import CreateRoomForm from './CreateRoomForm'
@@ -36,6 +37,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [savedRooms, setSavedRooms] = useState(getStoredRooms)
   const cancelRef = useRef<(() => void) | null>(null)
   // A qué pantalla ir tras dar de alta la identidad (solo se pregunta la
   // primera vez, antes de crear o unirse a una sala).
@@ -66,9 +68,34 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
     setError(msg)
   }
 
-  function enter(name: string, password: string, payload: AccessGranted) {
-    rememberRoom({ name, password }, payload.session_token)
+  function enter(sent: RememberedRoom, payload: AccessGranted) {
+    rememberRoom(sent, payload.session_token)
     onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks)
+  }
+
+  function handleEnterSaved(saved: RememberedRoom) {
+    cancelRef.current?.()
+    setLoading(true)
+    setError('')
+
+    cancelRef.current = awaitAuthResponse({
+      'access-granted': (payload) => enter(saved, payload as AccessGranted),
+      'access-denied': (msg, details) => {
+        if (isCredentialsRejection(details)) {
+          forgetRoom(saved.name)
+          clearQueue(saved.name)
+          setSavedRooms(getStoredRooms())
+        }
+        fail(msg as string)
+      },
+    }, fail)
+    socket.emit('join-room', buildJoinPayload(saved))
+  }
+
+  function handleRemoveSaved(name: string) {
+    leaveRoom(name)
+    clearQueue(name)
+    setSavedRooms(getStoredRooms())
   }
 
   function handleCreate(name: string, password: string) {
@@ -79,7 +106,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
       'room-created': () => {
         // Segunda ronda: unirse a la sala recién creada (timeout propio).
         cancelRef.current = awaitAuthResponse({
-          'access-granted': (payload) => enter(name, password, payload as AccessGranted),
+          'access-granted': (payload) => enter({ name, password }, payload as AccessGranted),
           'access-denied': (msg) => fail(msg as string),
         }, fail)
         socket.emit('join-room', buildJoinPayload({ name, password }))
@@ -95,19 +122,25 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
     setError('')
 
     cancelRef.current = awaitAuthResponse({
-      'access-granted': (payload) => enter(name, password, payload as AccessGranted),
-      'access-denied': (msg, details) => {
-        // Solo se olvida la sala que acaba de fallar: equivocarse de contraseña
-        // al llegar por una invitación no debe borrar otra sala recordada.
-        if (isCredentialsRejection(details) && getStoredRoom()?.name === name) forgetRoom()
-        fail(msg as string)
-      },
+      'access-granted': (payload) => enter({ name, password }, payload as AccessGranted),
+      'access-denied': (msg) => fail(msg as string),
     }, fail)
     socket.emit('join-room', buildJoinPayload({ name, password }))
   }
 
   if (mode === 'home') {
-    return <HomeScreen onCreate={() => goTo('create')} onJoin={() => goTo('join')} notice={notice} noticeTone={noticeTone} />
+    return (
+      <HomeScreen
+        onCreate={() => goTo('create')}
+        onJoin={() => goTo('join')}
+        rooms={savedRooms.map(r => r.name)}
+        busy={loading}
+        onEnterRoom={name => { const saved = savedRooms.find(r => r.name === name); if (saved) handleEnterSaved(saved) }}
+        onRemoveRoom={handleRemoveSaved}
+        notice={error || notice}
+        noticeTone={error ? 'error' : noticeTone}
+      />
+    )
   }
 
   if (mode === 'identity') {

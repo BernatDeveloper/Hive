@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './dashboard.css'
-import { leaveRoom, usePresence } from '../../socket'
+import { leaveRoom, switchRoom, holdWrites, clearQueue, usePresence } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
 import { readableTextColor } from '../../shared/color'
 import { formatRelativeTime } from '../../shared/relativeTime'
@@ -47,6 +47,13 @@ const IconArrowLeft = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <line x1="19" y1="12" x2="5" y2="12"/>
     <polyline points="12 19 5 12 12 5"/>
+  </svg>
+)
+
+const IconSwitch = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m7 15 5 5 5-5"/>
+    <path d="m7 9 5-5 5 5"/>
   </svg>
 )
 
@@ -149,6 +156,14 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
 
   function leave() {
     leaveRoom(room.name)
+    clearQueue(room.name)
+    holdWrites()
+    onLeave()
+  }
+
+  function changeRoom() {
+    holdWrites()
+    switchRoom(room.name)
     onLeave()
   }
 
@@ -165,7 +180,10 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               <IconArrowLeft />
             </button>
           )}
-          <span className="dashboard-room-name">{room.name}</span>
+          <button type="button" className="dashboard-room-switch" onClick={changeRoom} aria-label={`Sala ${room.name}. Cambiar de sala`} title="Cambiar de sala">
+            <span className="dashboard-room-name">{room.name}</span>
+            <IconSwitch />
+          </button>
         </div>
 
         {/* Centro del header: los miembros de la sala (columna propia de la rejilla,
@@ -301,7 +319,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       )}
 
       {showSettings && (
-        <RoomSettings room={roomWithColors} events={cal.events} onClose={() => setShowSettings(false)} onLeave={leave} />
+        <RoomSettings room={roomWithColors} events={cal.events} onClose={() => setShowSettings(false)} onLeave={leave} onSwitch={changeRoom} />
       )}
 
       {showInvite && <InviteDialog room={room.name} onClose={() => setShowInvite(false)} />}

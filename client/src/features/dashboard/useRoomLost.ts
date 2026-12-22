@@ -28,8 +28,8 @@ export function useRoomLost(roomName: string, onLeave: (message?: string) => voi
     }
 
     function lose(message: string) {
-      clearQueue()
-      forgetRoom()
+      clearQueue(roomName)
+      forgetRoom(roomName)
       onLeave(message)
     }
 

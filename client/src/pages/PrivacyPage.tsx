@@ -93,7 +93,7 @@ export default function PrivacyPage() {
           <li><code>identity</code> e <code>identity:&lt;sala&gt;</code>: tu nombre y color.</li>
           <li><code>deviceId</code>: el identificador de dispositivo.</li>
           <li>
-            <code>rememberedRoom</code>: el nombre de la sala y una <strong>clave de sesión</strong> de este
+            <code>rememberedRooms</code>: el nombre de cada sala guardada y una <strong>clave de sesión</strong> de este
             dispositivo, para no tener que volver a entrar al recargar. La contraseña no se guarda. La sesión no
             caduca, así que <strong>pulsa «Salir de la sala» en los dispositivos compartidos o ajenos</strong>: la
             anula y borra esos datos.
