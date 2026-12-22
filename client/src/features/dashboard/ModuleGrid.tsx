@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import './module-grid.css'
+import InstallButton from '../../shared/InstallButton'
 
 type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks'
 
@@ -98,6 +99,7 @@ export default function ModuleGrid({ onSelect }: Props) {
           </div>
         ))}
       </div>
+      <InstallButton className="dashboard-install" />
     </div>
   )
 }

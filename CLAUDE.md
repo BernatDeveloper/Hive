@@ -527,6 +527,7 @@ shared/
   modal.css     estilos base del modal (usado por EventModal y RoomSettings; `.modal-close` = botón "×" arriba a la derecha, además de tocar fuera; en móvil es una hoja inferior con `.modal-drag-handle` — ver useSwipeToDismiss)
   useSwipeToDismiss.ts   hook (móvil): deslizar hacia abajo desde cualquier punto del panel lo cierra; devuelve el ref del panel. Si algo está desplazado por encima, primero se hace scroll (el handle arrastra siempre); no actúa sobre un campo enfocado. Lo usan los 7 paneles inferiores, incluida la búsqueda global. Listeners nativos porque `touchmove` de React es pasivo
   useDiscardGuard.ts + DiscardDialog.tsx   «¿Descartar los cambios?» al cerrar con cambios sin guardar (deslizar, tocar fuera, × o Escape; «Cancelar» cierra directamente). Lo usan EventModal, BookmarkModal y RoomSettings; el gesto lo consulta vía el segundo argumento `holdBack` de useSwipeToDismiss
+  installPrompt.ts + InstallButton.tsx   botón «Instalar app» (pantalla de inicio y grid del Dashboard): usa `beforeinstallprompt` (se captura en main.tsx) o, en iOS, muestra los pasos; oculto dentro de la app instalada (display-mode standalone). En Safari de iOS no se puede saber si ya está instalada (+ installPrompt.test.ts)
   hasChanges.ts          comparación campo a campo de un formulario con su estado al abrirse (+ hasChanges.test.ts)
   sheetGesture.ts        lógica pura del gesto (cuándo arrastrar, cuándo cerrar) + sheetGesture.test.ts
   color.ts      isColorDark / readableTextColor (usado por useRoomStyle, Calendar) + color.test.ts

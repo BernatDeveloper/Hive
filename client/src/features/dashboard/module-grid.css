@@ -4,6 +4,8 @@
   padding: 2.5rem 2.5rem;
 }
 
+.dashboard-install { margin-top: 1.5rem; }
+
 .dashboard-grid-title {
   font-size: 0.68rem;
   font-weight: 600;
@@ -111,4 +113,5 @@
   .module-title { font-size: 0.85rem; }
   .module-desc { font-size: 0.72rem; }
   .module-badge { font-size: 0.63rem; }
+  .dashboard-install { width: 100%; }
 }
