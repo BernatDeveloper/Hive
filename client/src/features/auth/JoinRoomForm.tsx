@@ -8,14 +8,15 @@ const IconArrowLeft = () => (
 )
 
 interface Props {
+  initialName?: string
   onBack: () => void
   onSubmit: (name: string, password: string) => void
   error: string
   loading: boolean
 }
 
-export default function JoinRoomForm({ onBack, onSubmit, error, loading }: Props) {
-  const [name, setName] = useState('')
+export default function JoinRoomForm({ initialName = '', onBack, onSubmit, error, loading }: Props) {
+  const [name, setName] = useState(initialName)
   const [password, setPassword] = useState('')
 
   function handleSubmit(e: React.FormEvent) {
@@ -40,7 +41,7 @@ export default function JoinRoomForm({ onBack, onSubmit, error, loading }: Props
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="Nombre de la sala"
-              autoFocus
+              autoFocus={!initialName}
             />
           </label>
           <label className="auth-label">
@@ -50,6 +51,7 @@ export default function JoinRoomForm({ onBack, onSubmit, error, loading }: Props
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="Contraseña de la sala"
+              autoFocus={!!initialName}
             />
           </label>
           {error && <p className="auth-error">{error}</p>}

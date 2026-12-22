@@ -8,6 +8,7 @@ import { useServiceWorkerUpdate } from './pwa'
 import type { Room, Event, List, ListItem, Note, Bookmark } from './types'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
+import { parseInviteHash } from './features/invite/inviteLink'
 
 interface AccessGranted {
   room: Room
@@ -32,11 +33,18 @@ export default function App() {
   // montar y sobrevive a la pantalla de entrada: si hace falta entrar a la
   // sala, el Dashboard lo recibe después y pide confirmar antes de guardar.
   const [sharedLink, setSharedLink] = useState<SharedLink | null>(() => parseShareParams(window.location.search))
+  // Sala de un enlace de invitación (`/#room=…`): abre "Unirse" con el nombre
+  // puesto. Se olvida al entrar, para que salir de la sala no lo reabra.
+  const [invitedRoom, setInvitedRoom] = useState(() => parseInviteHash(window.location.hash))
   // Sala guardada de una visita anterior (leída UNA sola vez, al montar) — si
   // existe, reintenta entrar sola antes de mostrar la pantalla de inicio, así
   // una recarga no obliga a volver a teclear nombre + contraseña.
   // 'checking' solo dura lo que tarda la respuesta del servidor.
-  const [storedRoom] = useState(() => getStoredRoom())
+  // Si la invitación es a OTRA sala, no se reentra en la guardada.
+  const [storedRoom] = useState(() => {
+    const stored = getStoredRoom()
+    return invitedRoom && stored?.name !== invitedRoom ? null : stored
+  })
   const [checkingStoredRoom, setCheckingStoredRoom] = useState(() => storedRoom !== null)
 
   // Quita los parámetros de la URL: si no, recargar la página volvería a
@@ -45,6 +53,20 @@ export default function App() {
     if (parseShareParams(window.location.search)) {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash)
     }
+  }, [])
+
+  // Quita la invitación de la URL una vez leída. Y si llega otra con la app ya
+  // abierta, cambiar el hash no recarga la página: hay que hacerlo a mano.
+  useEffect(() => {
+    function clearInvite() {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+    function onHashChange() {
+      if (parseInviteHash(window.location.hash)) window.location.reload()
+    }
+    if (parseInviteHash(window.location.hash)) clearInvite()
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
   const handleSharedHandled = useCallback(() => setSharedLink(null), [])
@@ -109,8 +131,10 @@ export default function App() {
         <RoomEntry
           notice={entryNotice ?? (sharedLink ? 'Entra en tu sala para guardar el enlace que has compartido.' : null)}
           noticeTone={entryNotice ? 'error' : 'info'}
+          invitedRoom={invitedRoom}
           onEnter={(r, ev, lists, listItems, notes, bookmarks) => {
             setEntryNotice(null)
+            setInvitedRoom(null)
             setRoom(r)
             setInitialEvents(ev)
             setInitialLists(lists)

@@ -1,0 +1,10 @@
+.invite-link {
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.invite-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}

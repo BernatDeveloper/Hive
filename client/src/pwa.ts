@@ -26,8 +26,13 @@ export function useServiceWorkerUpdate() {
     }).catch(err => console.error('[sw] register', err))
 
     // Cuando el SW nuevo toma el control, recargamos para servir el cliente nuevo.
+    // En la PRIMERA visita también hay un cambio de controller (el SW recién
+    // instalado hace clients.claim), pero no hay nada nuevo que cargar: recargar
+    // ahí perdía el estado de la carga, como un enlace de invitación.
+    let controlled = !!navigator.serviceWorker.controller
     let reloading = false
     const onControllerChange = () => {
+      if (!controlled) { controlled = true; return }
       if (reloading) return
       reloading = true
       window.location.reload()
