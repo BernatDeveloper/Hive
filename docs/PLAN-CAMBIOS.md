@@ -62,7 +62,7 @@ ancho del panel. Hoy es solo una barrita de 36 × 4 px centrada.
 
 ---
 
-## 2. [~] Móvil, vista día: tocar un hueco crea un bloque de hora ajustable (estilo Google Calendar)
+## 2. [x] Móvil, vista día: tocar un hueco crea un bloque de hora ajustable (estilo Google Calendar)
 
 **Qué se pide.** En móvil, en la vista de un día concreto, hoy solo se puede
 crear un evento con el botón "+". Se quiere tocar un hueco de la rejilla y que
@@ -261,7 +261,7 @@ vista día no lleva círculo; se asume **solo mes** salvo que se diga lo contrar
 
 ---
 
-## 6. [~] EventModal: botones de acción mejor repartidos cuando no caben en una fila
+## 6. [x] EventModal: botones de acción mejor repartidos cuando no caben en una fila
 
 **Qué se pide.** En el panel de evento (al editar), Guardar / Eliminar / Cancelar
 no caben los tres en una fila y se parten feo: Guardar y Eliminar arriba y
