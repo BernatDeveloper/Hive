@@ -51,7 +51,7 @@ export default function PushPrompt({ room }: { room: string }) {
       ) : (
         <div className="push-prompt-text">
           <h3 id="push-prompt-title">Activa los avisos</h3>
-          <p>Para que no se te olvide ningún evento.</p>
+          <p>Para que no se te olvide ningún evento, aunque tengas la app cerrada.</p>
           <div className="push-prompt-actions">
             <button type="button" className="btn-primary" onClick={accept} disabled={state === 'busy'}>
               {state === 'busy' ? 'Activando…' : 'Activar'}
