@@ -46,5 +46,15 @@ function flush() {
   notify()
 }
 
+// El servidor nos ha sacado de la sala: lo que se escriba se guarda hasta
+// saber si se vuelve a entrar.
+export function holdWrites(): void { authed = false }
+
+// Sin acceso a la sala, lo pendiente no debe enviarse ni al volver a entrar.
+export function clearQueue(): void {
+  queue.length = 0
+  notify()
+}
+
 socket.on('access-granted', () => { authed = true; flush() })
 socket.on('disconnect', () => { authed = false })

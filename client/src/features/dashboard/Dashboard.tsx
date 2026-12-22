@@ -96,7 +96,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const notes = useNotes(room.name, initialNotes)
   const bookmarks = useBookmarks(room.name, initialBookmarks)
   const undo = useUndo(room.name)
-  useRoomLost(onLeave)
+  useRoomLost(room.name, onLeave)
 
   function openSearchEvent(event: Event) {
     setActiveModule('calendar')

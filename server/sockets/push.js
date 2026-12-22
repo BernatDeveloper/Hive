@@ -1,4 +1,4 @@
-import { savePushSubscription, deletePushSubscription, hasPushSubscription } from '../db/index.js'
+import { savePushSubscription, deletePushSubscription, hasPushSubscription, isSubscribedToRoom } from '../db/index.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
 import { LIMITS } from '../config/limits.js'
 import { withinQuota } from './quota.js'
@@ -17,6 +17,13 @@ export function registerPushHandlers(io, socket) {
     if (!hasPushSubscription(subscription.endpoint) && !withinQuota(socket, 'push-error', 'push_subscription', room)) return
     savePushSubscription(room, subscription)
     socket.emit('push-subscribed')
+  })
+
+  // El navegador tiene una sola suscripción para todas las salas, y un cambio
+  // de contraseña la borra aquí: solo el servidor sabe si esta sala avisa.
+  safeAuthedOn(socket, 'push-status', 'push-error', { message: 'No se pudo consultar los avisos' }, ({ room, endpoint }, ack) => {
+    if (typeof ack !== 'function' || !str(endpoint, MAX.pushEndpoint)) return
+    ack({ subscribed: isSubscribedToRoom(room, endpoint) })
   })
 
   safeOn(socket, 'unsubscribe-push', 'push-error', { message: 'No se pudo cancelar la suscripción' }, ({ endpoint }) => {

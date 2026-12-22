@@ -1,5 +1,5 @@
-export { socket, rememberRoom, forgetRoom, leaveRoom, rejoinRoom, getStoredRoom, buildJoinPayload } from './client'
-export { emitWrite, emitWriteAck } from './queue'
+export { socket, rememberRoom, forgetRoom, leaveRoom, rejoinRoom, getStoredRoom, buildJoinPayload, hasNewerCredentials, changeRoomPassword } from './client'
+export { emitWrite, emitWriteAck, holdWrites, clearQueue } from './queue'
 export { SocketProvider } from './SocketProvider'
 export { ConnectionBanner } from './ConnectionBanner'
 export { useConnection } from './useConnection'

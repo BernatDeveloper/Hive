@@ -149,3 +149,25 @@ test('un join que verificaba la contraseña antigua mientras se cambiaba no entr
     db.prepare = original
   }
 })
+
+const subscription = id => ({ endpoint: `https://push.example/${id}`, keys: { p256dh: 'k', auth: 'a' } })
+
+test('quien la cambia conserva los avisos de su dispositivo', async () => {
+  const ana = await room('p-keep')
+  savePushSubscription('p-keep', subscription('mine'))
+  savePushSubscription('p-keep', subscription('theirs'))
+  await change(ana.s, 'p-keep', { pushEndpoint: 'https://push.example/mine' })
+  assert.deepEqual(getRoomSubscriptions('p-keep').map(s => s.endpoint), ['https://push.example/mine'])
+})
+
+test('push-status dice si el servidor avisa a este dispositivo en esta sala', async () => {
+  const ana = await room('p-status')
+  await room('p-status-other')
+  savePushSubscription('p-status', subscription('s1'))
+  savePushSubscription('p-status-other', subscription('s2'))
+  const status = (endpoint, name = 'p-status') => emitAck(ana.s, 'push-status', { room: name, endpoint })
+  assert.deepEqual(await status('https://push.example/s1'), { subscribed: true })
+  assert.deepEqual(await status('https://push.example/s2'), { subscribed: false })
+  // Sin haber entrado en la sala no se responde.
+  await assert.rejects(emitAck(client(), 'push-status', { room: 'p-status', endpoint: 'https://push.example/s1' }, 300))
+})

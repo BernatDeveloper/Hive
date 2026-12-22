@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseRememberedRoom, toRemembered } from './session'
+import { parseRememberedRoom, toRemembered, wasReplaced } from './session'
 
 describe('parseRememberedRoom', () => {
   it('lee una sesión con token', () => {
@@ -27,5 +27,18 @@ describe('toRemembered', () => {
   })
   it('al entrar con token el servidor no manda otro: se conserva', () => {
     expect(toRemembered({ name: 'casa', token: 'abc' }, undefined)).toEqual({ name: 'casa', token: 'abc' })
+  })
+})
+
+describe('wasReplaced', () => {
+  const current = { name: 'sala', token: 'a' }
+  it('otra pestaña guardó un token nuevo de la misma sala', () => {
+    expect(wasReplaced(current, { name: 'sala', token: 'b' })).toBe(true)
+  })
+  it('el guardado es el mismo, de otra sala o no existe', () => {
+    expect(wasReplaced(current, { name: 'sala', token: 'a' })).toBe(false)
+    expect(wasReplaced(current, { name: 'otra', token: 'b' })).toBe(false)
+    expect(wasReplaced(current, null)).toBe(false)
+    expect(wasReplaced(null, { name: 'sala', token: 'b' })).toBe(false)
   })
 })
