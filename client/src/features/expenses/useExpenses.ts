@@ -21,6 +21,7 @@ export interface ExpenseInput {
   participants?: string[]
   shares?: Expense['shares']
   account_id?: string
+  tag?: string             // '' = sin etiqueta; ausente = no tocarla
 }
 
 export interface AccountChanges {

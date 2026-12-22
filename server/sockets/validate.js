@@ -21,6 +21,7 @@ export const MAX = {
   expensePersonName: 40,
   expenseAccountName: 60,
   expenseDescription: 200,
+  expenseTag: 30,
   expenseCents: 1_000_000_000, // 10 millones de euros
   expenseShares: 100,
   bookmarkUrl: 2048,

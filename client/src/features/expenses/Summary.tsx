@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Expense, ExpensePerson } from '../../types'
 import { formatLocalDate } from '../calendar/dateUtils'
 import { formatCents } from './money'
-import { monthsOf, periodTotal, shiftPeriod, totalsByPerson } from './summary'
+import { monthsOf, periodTotal, shiftPeriod, totalsByPerson, totalsByTag } from './summary'
 
 interface Props {
   expenses: Expense[]
@@ -34,6 +34,8 @@ export default function Summary({ expenses, people }: Props) {
 
   const totals = totalsByPerson(expenses, period)
   const rows = people.filter(p => totals.has(p.id))
+
+  const tags = totalsByTag(expenses, period)
 
   function setUnit(monthly: boolean) {
     if (monthly === byMonth) return
@@ -74,6 +76,20 @@ export default function Summary({ expenses, people }: Props) {
           </button>
         ))}
       </div>
+
+      {tags.some(t => t.tag !== null) && (
+        <>
+          <h4 className="expenses-day">Por etiqueta</h4>
+          <ul className="expenses-list">
+            {tags.map(t => (
+              <li key={t.tag ?? ''} className="expense-balance">
+                <span className="expense-balance-name">{t.tag === null ? 'Sin etiqueta' : `#${t.tag}`}</span>
+                <span className="expense-balance-value">{formatCents(t.cents)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {rows.length > 0 && (
         <>

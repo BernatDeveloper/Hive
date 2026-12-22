@@ -99,3 +99,9 @@
 .expense-bar { width: 70%; max-width: 2rem; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--primary); opacity: 0.45; }
 .expense-bars button[aria-pressed="true"] .expense-bar { opacity: 1; }
 .expense-summary-person { display: flex; flex-direction: column; align-items: flex-end; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ── Etiquetas ── */
+.expense-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.expense-tags button { padding: 0.25rem 0.6rem; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.78rem; cursor: pointer; }
+.expense-tags button[aria-pressed="true"] { border-color: var(--primary); color: var(--text); background: rgba(var(--primary-rgb), 0.12); }
+.expense-tag-add { align-self: flex-start; padding: 0.25rem 0; font-size: 0.8rem; }
