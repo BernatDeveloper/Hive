@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePushSync } from '../push/usePushSync'
+import PushPrompt from '../push/PushPrompt'
 import './dashboard.css'
 import { leaveRoom, switchRoom, holdWrites, clearQueue, usePresence } from '../../socket'
 import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
@@ -257,7 +258,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       </header>
 
       <main className="dashboard-main">
-        {activeModule === null && <ModuleGrid onSelect={setActiveModule} />}
+        {activeModule === null && <ModuleGrid onSelect={setActiveModule} notice={!showSettings && <PushPrompt room={room.name} />} />}
         {activeModule === 'calendar' && (
           <Calendar
             events={cal.events}

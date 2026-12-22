@@ -72,11 +72,13 @@ const UPCOMING: UpcomingModule[] = [
 
 interface Props {
   onSelect: (id: ModuleId) => void
+  notice?: ReactNode
 }
 
-export default function ModuleGrid({ onSelect }: Props) {
+export default function ModuleGrid({ onSelect, notice }: Props) {
   return (
     <div className="dashboard-grid-wrapper">
+      {notice}
       <p className="dashboard-grid-title">Módulos</p>
       <div className="dashboard-grid">
         {MODULES.map(m => (
