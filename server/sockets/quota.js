@@ -11,6 +11,7 @@ const NAMES = {
   expense: 'gastos',
   expense_person: 'personas en gastos',
   expense_account: 'cuentas de gastos',
+  expense_recurrence: 'gastos que se repiten',
 }
 
 // true = cabe; false = se ha avisado al emisor por su evento de error y el

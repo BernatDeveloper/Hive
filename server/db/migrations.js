@@ -82,4 +82,5 @@ export function runMigrations() {
   addColumnIfMissing('expense', 'account_id', 'TEXT REFERENCES expense_account(id) ON DELETE CASCADE')
   moveExpensesToDefaultAccount()
   addColumnIfMissing('expense', 'tag', 'TEXT')
+  addColumnIfMissing('expense', 'recurrence_id', 'TEXT')
 }

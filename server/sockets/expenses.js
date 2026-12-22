@@ -3,12 +3,15 @@ import {
   getExpense, createExpense, updateExpense, deleteExpense,
   getExpenseAccount, createExpenseAccount, updateExpenseAccount, deleteExpenseAccount,
   isDefaultAccount, useDefaultAccount, peopleWithExpenses,
+  createRecurrence, getRecurrence, updateRecurrence, deleteRecurrence, hasExpenseOn, getRoom,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
 import { MAX, str, isObject } from './validate.js'
 import { withinQuota } from './quota.js'
+import { todayIn } from '../lib/time.js'
+import { runRecurrence, nextOccurrence } from '../services/recurringExpenses.js'
 
 // Reparto a partes iguales. Los céntimos sobrantes van, de uno en uno, a las
 // primeras personas por id: el resultado no depende del orden en que lleguen.
@@ -117,6 +120,60 @@ function joinDefaultAccount(io, room, parsed) {
   return account
 }
 
+const isFrequency = v => v === 'monthly' || v === 'yearly'
+
+// Solo se repite un gasto, y sin generar de golpe años de atrasos.
+function parseRepeat(room, repeat, fields) {
+  if (repeat == null) return {}
+  if (!isFrequency(repeat) || fields.kind !== 'expense') return { error: 'No se puede repetir' }
+  const today = todayIn(getRoom(room).timezone)
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
+  return fields.date < yearAgo ? { error: 'Para repetirlo, la fecha no puede tener más de un año' } : { frequency: repeat }
+}
+
+// Cambios sobre un gasto repetido. Solo pausar no exige nada; editar o reanudar
+// vuelve a validar la plantilla contra la cuenta y las personas de ahora.
+function parseRecurrenceChange(room, current, input) {
+  if (input.paused === true && Object.keys(input).every(k => ['id', 'updated_at', 'paused'].includes(k))) {
+    return { changes: { paused: true } }
+  }
+  const today = todayIn(getRoom(room).timezone)
+  const frequency = input.frequency ?? current.frequency
+  if (!isFrequency(frequency)) return { error: 'No se puede repetir' }
+  const paused = typeof input.paused === 'boolean' ? input.paused : current.paused
+
+  const splitMode = input.split_mode ?? current.split_mode
+  const parsed = parseExpense(room, {
+    kind: 'expense',
+    account_id: current.account_id,
+    description: input.description ?? current.description,
+    amount_cents: input.amount_cents ?? current.amount_cents,
+    paid_by: input.paid_by ?? current.paid_by,
+    date: input.next_date ?? current.next_date,
+    split_mode: splitMode,
+    participants: input.participants ?? current.shares.map(s => s.person_id),
+    shares: input.shares ?? current.shares,
+    tag: input.tag === undefined ? current.tag : input.tag,
+  })
+  if (parsed.error) return parsed
+  const { date, ...template } = parsed.fields
+  delete template.kind
+  const changes = { ...template, frequency, paused }
+
+  if (date !== current.next_date) {
+    if (date < today) return { error: 'La próxima fecha no puede ser pasada' }
+    if (hasExpenseOn(current.id, date)) return { error: 'El gasto de ese día ya está apuntado' }
+    changes.next_date = date
+    changes.start_date = date
+  } else if (current.paused && !paused) {
+    // Al reanudar no se crea lo que tocaba mientras estaba en pausa.
+    let next = current.next_date
+    while (next < today) next = nextOccurrence(current.start_date, next, frequency)
+    changes.next_date = next
+  }
+  return { changes }
+}
+
 // Participantes de una cuenta: personas de la sala, sin repetir. Las archivadas
 // solo pueden quedarse si ya estaban.
 function parseMembers(room, value, current) {
@@ -179,11 +236,50 @@ export function registerExpenseHandlers(io, socket) {
   safeAuthedOn(socket, 'create-expense', 'expense-error', { message: 'No se pudo guardar el gasto' }, ({ room, expense, editor_name, editor_color }, ack) => {
     const parsed = parseExpense(room, expense)
     if (parsed.error) return reject(socket, ack, parsed.error)
+    const repeat = parseRepeat(room, expense.repeat, parsed.fields)
+    if (repeat.error) return reject(socket, ack, repeat.error)
     if (!withinQuota(socket, 'expense-error', 'expense', room)) return ack?.({ status: 'invalid' })
+    if (repeat.frequency && !withinQuota(socket, 'expense-error', 'expense_recurrence', room)) return ack?.({ status: 'invalid' })
     const { id: account_id } = joinDefaultAccount(io, room, parsed)
-    const created = createExpense(room, { ...parsed.fields, account_id }, editor_name, editor_color)
+    const fields = { ...parsed.fields, account_id }
+    let recurrence = null
+    if (repeat.frequency) {
+      recurrence = createRecurrence(room, {
+        ...fields, frequency: repeat.frequency, start_date: fields.date,
+        next_date: nextOccurrence(fields.date, fields.date, repeat.frequency),
+      })
+    }
+    const created = createExpense(room, fields, editor_name, editor_color, { recurrenceId: recurrence?.id })
     broadcast(io, room, 'expense-created', created)
+    if (recurrence) {
+      broadcast(io, room, 'expense-recurrence-created', recurrence)
+      runRecurrence(io, recurrence.id) // con fecha atrasada ya puede tocar alguno
+    }
     ack?.({ status: 'ok', expense: created })
+  })
+
+  safeAuthedOn(socket, 'update-expense-recurrence', 'expense-error', { message: 'No se pudo actualizar la repetición' }, ({ room, recurrence }, ack) => {
+    if (!isObject(recurrence) || !str(recurrence.id, MAX.id)) return ack?.({ status: 'invalid' })
+    const current = getRecurrence(room, recurrence.id)
+    if (!current) return ack?.({ status: 'not-found' })
+    if (recurrence.updated_at != null && recurrence.updated_at !== current.updated_at) {
+      return ack?.({ status: 'conflict', recurrence: current })
+    }
+    const parsed = parseRecurrenceChange(room, current, recurrence)
+    if (parsed.error) return reject(socket, ack, parsed.error)
+    const updated = updateRecurrence(current, parsed.changes)
+    broadcast(io, room, 'expense-recurrence-updated', updated)
+    runRecurrence(io, updated.id)
+    ack?.({ status: 'ok', recurrence: getRecurrence(room, updated.id) })
+  })
+
+  // Deja de repetirse; lo ya creado se queda.
+  safeAuthedOn(socket, 'delete-expense-recurrence', 'expense-error', { message: 'No se pudo eliminar la repetición' }, ({ room, id }, ack) => {
+    if (!str(id, MAX.id)) return
+    const recurrence = deleteRecurrence(room, id)
+    if (!recurrence) return
+    broadcast(io, room, 'expense-recurrence-deleted', id)
+    ack?.({ undoToken: stash(room, { kind: 'expense-recurrence', recurrence }), label: `Repetición de «${recurrence.description}»` })
   })
 
   // `expense.updated_at` = versión base (concurrencia optimista, como las notas).

@@ -1,6 +1,6 @@
 import {
   restoreEvents, restoreList, restoreListItem, restoreNote, restoreBookmark, restoreBookmarkTags, setListAttribution,
-  restoreExpense, restoreExpenseAccount,
+  restoreExpense, restoreExpenseAccount, restoreRecurrence,
 } from '../db/index.js'
 import { pop } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -50,9 +50,12 @@ export function registerUndoHandlers(io, socket) {
       if (!expense) return ack?.({ ok: false })
       broadcast(io, room, 'expense-created', expense)
     } else if (entry.kind === 'expense-account') {
-      const { account, expenses } = restoreExpenseAccount(entry.deleted)
+      const { account, expenses, recurrences } = restoreExpenseAccount(entry.deleted)
       broadcast(io, room, 'expense-account-created', account)
       for (const expense of expenses) broadcast(io, room, 'expense-created', expense)
+      for (const recurrence of recurrences) broadcast(io, room, 'expense-recurrence-created', recurrence)
+    } else if (entry.kind === 'expense-recurrence') {
+      broadcast(io, room, 'expense-recurrence-created', restoreRecurrence(entry.recurrence))
     }
 
     ack?.({ ok: true })

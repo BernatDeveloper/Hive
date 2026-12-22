@@ -44,3 +44,8 @@ export function nextTimestamp(prev) {
   const now = new Date().toISOString()
   return now > prev ? now : new Date(new Date(prev).getTime() + 1).toISOString()
 }
+
+// Hoy ("YYYY-MM-DD") en una zona IANA.
+export function todayIn(timeZone, now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}

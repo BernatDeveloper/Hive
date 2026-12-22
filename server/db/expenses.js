@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
 import { nextTimestamp } from '../lib/time.js'
 import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
+import { getRecurrences, restoreRecurrence } from './recurrences.js'
 
 // Gastos compartidos. Los importes son SIEMPRE céntimos enteros y la suma de
 // las partes es igual al importe (lo garantiza sockets/expenses.js antes de
@@ -61,18 +62,20 @@ function insertShares(expenseId, shares) {
 
 const insertExpense = () => db.prepare(`
   INSERT OR IGNORE INTO expense
-    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color, account_id, tag)
+    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color, account_id, tag, recurrence_id)
   VALUES
-    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color, @account_id, @tag)
+    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color, @account_id, @tag, @recurrence_id)
 `)
 
-export function createExpense(room, fields, editorName, editorColor) {
+// `updatedAt` es la "última actividad" del gasto; por defecto, ahora. Los que
+// genera una repetición llevan la de la repetición para no mantener viva la sala.
+export function createExpense(room, fields, editorName, editorColor, { recurrenceId = null, updatedAt } = {}) {
   const now = new Date().toISOString()
   const { shares, ...columns } = fields
   const id = randomUUID()
   db.transaction(() => {
     insertExpense().run({
-      ...columns, id, room, created_at: now, updated_at: now,
+      ...columns, id, room, created_at: now, updated_at: updatedAt ?? now, recurrence_id: recurrenceId,
       last_editor_name: sanitizeEditorName(editorName), last_editor_color: sanitizeEditorColor(editorColor),
     })
     insertShares(id, shares)
@@ -189,12 +192,17 @@ export function peopleWithExpenses(accountId) {
 export function deleteExpenseAccount(room, id) {
   const row = db.prepare('SELECT * FROM expense_account WHERE id = ? AND room = ?').get(id, room)
   if (!row) return null
-  const deleted = { row, personIds: personIdsOf(id), expenses: getExpenses(room).filter(e => e.account_id === id) }
+  const deleted = {
+    row,
+    personIds: personIdsOf(id),
+    expenses: getExpenses(room).filter(e => e.account_id === id),
+    recurrences: getRecurrences(room).filter(r => r.account_id === id),
+  }
   db.prepare('DELETE FROM expense_account WHERE id = ?').run(id)
   return deleted
 }
 
-export function restoreExpenseAccount({ row, personIds, expenses }) {
+export function restoreExpenseAccount({ row, personIds, expenses, recurrences }) {
   db.transaction(() => {
     // Si mientras tanto nació otra "General", la restaurada deja de serlo.
     const taken = db.prepare('SELECT 1 FROM expense_account WHERE room = ? AND is_default = 1').get(row.room)
@@ -204,5 +212,9 @@ export function restoreExpenseAccount({ row, personIds, expenses }) {
     `).run({ ...row, is_default: taken ? 0 : row.is_default })
     addAccountPeople(row.id, personIds)
   })()
-  return { account: getExpenseAccount(row.room, row.id), expenses: expenses.map(restoreExpense).filter(Boolean) }
+  return {
+    account: getExpenseAccount(row.room, row.id),
+    expenses: expenses.map(restoreExpense).filter(Boolean),
+    recurrences: recurrences.map(restoreRecurrence),
+  }
 }
