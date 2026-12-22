@@ -1,3 +1,5 @@
+import type { RememberedRoom } from '../../socket/session'
+
 export type PushSupport = 'ok' | 'ios-needs-install' | 'unsupported'
 
 interface Environment {
@@ -40,6 +42,13 @@ export function setPushOff(room: string, off: boolean) {
   const rooms = offRooms().filter(r => r !== room)
   if (off) rooms.push(room)
   store(OFF, JSON.stringify(rooms))
+}
+
+// Las salas guardadas en las que activar los avisos sin entrar en ellas: las
+// que tienen sesión y no se han apagado a propósito.
+export function roomsToRegister(saved: RememberedRoom[]): { name: string; token: string }[] {
+  const off = offRooms()
+  return saved.flatMap(room => 'token' in room && !off.includes(room.name) ? [{ name: room.name, token: room.token }] : [])
 }
 
 export function dismissPushPrompt(now = Date.now()) {

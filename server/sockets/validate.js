@@ -23,6 +23,7 @@ export const MAX = {
   bookmarkDescription: 2000,
   bookmarkTag: 60,   // antes de sanear (el saneado la recorta a 30)
   pushEndpoint: 1000,
+  savedRooms: 50,
   pushKey: 500,
   timezone: 60,
   importUid: 300,

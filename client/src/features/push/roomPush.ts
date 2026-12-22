@@ -1,7 +1,7 @@
-import { socket } from '../../socket'
+import { socket, getStoredRooms } from '../../socket'
 import { subscribeToPush, getCurrentSubscription } from '../../push'
 import { isIOS } from '../../shared/installPrompt'
-import { pushSupport, pushDefault, setPushOff } from './pushState'
+import { pushSupport, pushDefault, setPushOff, roomsToRegister } from './pushState'
 
 export function currentPushSupport() {
   return pushSupport({
@@ -25,6 +25,13 @@ export async function registerRoomPush(room: string, sub: PushSubscription): Pro
   return (await serverStatus(room, sub.endpoint)) === true
 }
 
+// El permiso vale para todo el dispositivo: se registran de una vez las demás
+// salas guardadas, para que avisen aunque no se abran.
+export function registerSavedRooms(sub: PushSubscription) {
+  const rooms = roomsToRegister(getStoredRooms()).slice(0, 50)
+  if (rooms.length) socket.emit('subscribe-push-saved', { subscription: sub.toJSON(), rooms }, () => {})
+}
+
 // Qué toca hacer en esta sala con este dispositivo (ver pushDefault).
 export function roomPushDefault(room: string) {
   const support = currentPushSupport()
@@ -37,6 +44,7 @@ export async function enableRoomPush(room: string): Promise<'on' | 'refused' | '
     const sub = await subscribeToPush()
     if (!sub) return Notification.permission === 'granted' ? 'failed' : 'refused'
     setPushOff(room, false)
+    registerSavedRooms(sub)
     return await registerRoomPush(room, sub) ? 'on' : 'failed'
   } catch (err) {
     console.error('[push] enable', err)

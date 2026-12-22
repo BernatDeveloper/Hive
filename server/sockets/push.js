@@ -1,4 +1,4 @@
-import { savePushSubscription, deletePushSubscription, isSubscribedToRoom, getRoomSubscription } from '../db/index.js'
+import { savePushSubscription, deletePushSubscription, isSubscribedToRoom, getRoomSubscription, hasRoomFor, useSession } from '../db/index.js'
 import { deliver } from '../services/reminders.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
 import { LIMITS } from '../config/limits.js'
@@ -8,6 +8,8 @@ import { isAuthedFor } from './helpers.js'
 import { MAX, str, isValidPushSubscription } from './validate.js'
 
 const subscribeLimiter = createRateLimiter({ windowMs: 3_600_000, max: LIMITS.subscribePushPerHour })
+
+const savedLimiter = createRateLimiter({ windowMs: 3_600_000, max: LIMITS.savedPushPerHour })
 
 // Aviso de prueba: comprueba el recorrido completo hasta este móvil.
 const testLimiter = createRateLimiter({ windowMs: 60_000, max: 5 })
@@ -27,6 +29,24 @@ export function registerPushHandlers(io, socket) {
     if (!isSubscribedToRoom(room, subscription.endpoint) && !withinQuota(socket, 'push-error', 'push_subscription', room)) return
     savePushSubscription(room, subscription)
     socket.emit('push-subscribed')
+  })
+
+  // Activar los avisos en todas las salas guardadas sin tener que entrar en
+  // cada una. La prueba de acceso es la sesión de cada sala; no da acceso a
+  // ella ni dice por qué se ha saltado alguna.
+  safeOn(socket, 'subscribe-push-saved', 'push-error', { message: 'No se pudieron activar los avisos en tus salas' }, ({ subscription, rooms }, ack) => {
+    if (typeof ack !== 'function') return
+    const valid = isValidPushSubscription(subscription) && Array.isArray(rooms) && rooms.length <= MAX.savedRooms
+    if (!valid || !savedLimiter(socket.id).allowed) return ack({ rooms: [] })
+    const registered = []
+    for (const entry of rooms) {
+      const { name, token } = entry ?? {}
+      if (!str(name, MAX.roomName) || !str(token, MAX.token) || !useSession(name, token)) continue
+      if (!isSubscribedToRoom(name, subscription.endpoint) && !hasRoomFor('push_subscription', name, 1)) continue
+      savePushSubscription(name, subscription)
+      registered.push(name)
+    }
+    ack({ rooms: registered })
   })
 
   // El navegador tiene una sola suscripción para todas las salas: solo el

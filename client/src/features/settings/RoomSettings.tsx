@@ -3,7 +3,7 @@ import '../../shared/modal.css'
 import './room-settings.css'
 import { emitWrite } from '../../socket'
 import { subscribeToPush, getCurrentSubscription } from '../../push'
-import { currentPushSupport, registerRoomPush, sendTestPush, syncRoomPush } from '../push/roomPush'
+import { currentPushSupport, registerRoomPush, registerSavedRooms, sendTestPush, syncRoomPush } from '../push/roomPush'
 import { setPushOff } from '../push/pushState'
 import type { Event, Room } from '../../types'
 import {
@@ -192,7 +192,10 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
       } else {
         const sub = await subscribeToPush()
         const registered = sub !== null && await registerRoomPush(room.name, sub)
-        if (registered) setPushOff(room.name, false)
+        if (registered) {
+          setPushOff(room.name, false)
+          registerSavedRooms(sub)
+        }
         setPushEnabled(registered)
         setPushDenied(Notification.permission === 'denied')
         if (!registered && Notification.permission === 'granted') {

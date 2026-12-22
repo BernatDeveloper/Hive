@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
-import { pushSupport, setPushOff, dismissPushPrompt, pushDefault } from './pushState'
+import { pushSupport, setPushOff, dismissPushPrompt, pushDefault, roomsToRegister } from './pushState'
 
 const env = { hasApis: true, ios: false, standalone: false }
 
@@ -48,5 +48,17 @@ describe('avisos por defecto', () => {
   it('bloqueados o sin soporte, nada', () => {
     expect(pushDefault('a', { ...base, permission: 'denied' })).toBe('none')
     expect(pushDefault('a', { support: 'ios-needs-install', permission: 'default' })).toBe('none')
+  })
+})
+
+describe('avisos en las salas guardadas', () => {
+  beforeEach(() => localStorage.clear())
+  it('registra las que tienen sesión y no se han apagado', () => {
+    setPushOff('apagada', true)
+    expect(roomsToRegister([
+      { name: 'casa', token: 't1' },
+      { name: 'apagada', token: 't2' },
+      { name: 'antigua', password: 'x' },
+    ])).toEqual([{ name: 'casa', token: 't1' }])
   })
 })
