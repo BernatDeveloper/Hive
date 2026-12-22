@@ -38,7 +38,7 @@ async function room(ip) {
 
 test('access-granted: claves del payload y del objeto room', async () => {
   const { granted } = await room('10.70.0.1')
-  sameKeys(granted, ['room', 'events', 'lists', 'listItems', 'notes', 'bookmarks', 'expenses', 'expensePeople', 'expenseAccounts', 'expenseRecurrences', 'session_token'], 'access-granted')
+  sameKeys(granted, ['room', 'events', 'lists', 'listItems', 'notes', 'bookmarks', 'expenses', 'expensePeople', 'expenseAccounts', 'expenseRecurrences', 'expensePersonDelete', 'session_token'], 'access-granted')
   sameKeys(granted.room, ROOM_KEYS, 'room')
 })
 

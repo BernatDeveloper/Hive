@@ -138,6 +138,7 @@ export function registerRoomHandlers(io, socket) {
       expensePeople: getExpensePeople(name),
       expenseAccounts: getExpenseAccounts(name),
       expenseRecurrences: getRecurrences(name),
+      expensePersonDelete: true,
       ...(sessionToken && { session_token: sessionToken }),
     })
     emitPresence(io, name) // el socket ya está en la room → cuenta correcta

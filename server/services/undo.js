@@ -14,6 +14,11 @@ export function stash(room, entry) {
   return token
 }
 
+// Lo que aún se puede deshacer en una sala.
+export function pendingEntries(room) {
+  return [...tombstones.values()].filter(t => t.room === room).map(t => t.entry)
+}
+
 export function pop(token, room) {
   const t = tombstones.get(token)
   if (!t || t.room !== room) return null

@@ -180,7 +180,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - Cada dispositivo que ha entrado alguna vez a la sala con `device_id` — permite listar también a quien no está conectado (ver "Presencia y miembros"). Un `join-room` sin `device_id` (o con formato inválido) tiene presencia en vivo pero no queda como miembro
 
 ### Gastos: `expense_person`, `expense`, `expense_share`
-- `expense_person`: personas de la sala (`name`, `color?`, `archived`). No son dispositivos ni `room_member`
+- `expense_person`: personas de la sala (`name`, `color?`, `archived`). No son dispositivos ni `room_member`. Solo se borra a quien no tiene gastos, pagos ni repeticiones, no es la única de una cuenta y no está en un borrado que aún se pueda deshacer; si no, se archiva
 - `expense`: `kind` (`expense` | `payment`), `description`, `amount_cents`, `paid_by`, `date` (`YYYY-MM-DD`), `split_mode` (`equal` | `exact`), `updated_at` (concurrencia optimista) y atribución
 - `expense_share`: `(expense_id, person_id, share_cents)`. Céntimos enteros; la suma es el importe. Un pago tiene una sola parte: quien cobra
 - `expense_account` (`name`, `closed`, `is_default`) y `expense_account_person`: cuentas que agrupan gastos (una cena, un viaje, el piso). `expense.account_id` es su cuenta y no cambia al editar. Participantes = subconjunto de las personas de la sala; no se quita a quien tiene gastos en la cuenta. Cerrada: no admite gastos nuevos, sí pagos
@@ -224,7 +224,8 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `delete-list-item` | `{ room, id, editor_name?, editor_color? }` | `list-item-deleted` (room broadcast) + `list-updated` + ack `{ undoToken, label }`; el tombstone guarda la atribución anterior de la lista y `undo-delete` la devuelve (con otro `list-updated`) |
 | `clear-completed-items` | `{ room, listId, editor_name?, editor_color? }` | "Vaciar completados": borra de golpe los ítems ya marcados de esa lista. `list-items-deleted` (`{ ids }`, room broadcast) + ack `{ undoToken, label }` (deshace el lote entero con un token) |
 | `create-expense-person` | `{ room, name, color? }` | `expense-person-created` + **ack** `{ status: 'ok', person }`. Nombre ≤40, sin repetir en la sala |
-| `update-expense-person` | `{ room, id, name?, archived? }` | `expense-person-updated` + **ack**. No se borran personas: se archivan. Una archivada no entra en gastos nuevos, pero sí en pagos (para saldar) |
+| `update-expense-person` | `{ room, id, name?, archived? }` | `expense-person-updated` + **ack**. Una archivada no entra en gastos nuevos, pero sí en pagos (para saldar) |
+| `delete-expense-person` | `{ room, id }` | `expense-person-deleted` (`id`) y `expense-account-updated` de las cuentas de las que sale + **ack** `ok` / `not-found` / `invalid` (con `message`). `access-granted` lleva `expensePersonDelete: true` |
 | `create-expense` | `{ room, expense: { kind?, description, amount_cents, paid_by, date, split_mode, participants \| shares, tag? }, editor_name?, editor_color? }` | `expense-created` + **ack** `{ status: 'ok', expense }`. Con `equal` llegan `participants` y las partes las calcula el servidor; con `exact`, `shares` (`{ person_id, share_cents }`) que sumen el importe. Datos no válidos → ack `{ status: 'invalid', message }` (sin ack: `expense-error`) |
 | `update-expense` | `{ room, expense: { id, updated_at, …mismos campos }, editor_name?, editor_color? }` | `expense-updated` + **ack** `ok` / `conflict` (con el `expense` actual) / `not-found` / `invalid` |
 | `delete-expense` | `{ room, id }` | `expense-deleted` (`id`) + ack `{ undoToken, label }` |
@@ -263,6 +264,7 @@ socket (`sockets/presence.js`).
   expensePeople: ExpensePerson[]
   expenseAccounts: ExpenseAccount[]   // { id, room, name, closed, person_ids, created_at }
   expenseRecurrences: ExpenseRecurrence[]
+  expensePersonDelete: true
   session_token?: string   // solo al entrar con contraseña
 }
 ```
