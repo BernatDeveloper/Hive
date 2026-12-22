@@ -326,6 +326,9 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             expenses={expenses.expenses}
             people={expenses.people}
             accounts={expenses.accounts}
+            recurrences={expenses.recurrences}
+            onUpdateRecurrence={expenses.updateRecurrence}
+            onDeleteRecurrence={(id) => { expenses.deleteRecurrence(id).then(undo.offer) }}
             roomMembers={presence}
             onCreateAccount={expenses.createAccount}
             onUpdateAccount={expenses.updateAccount}

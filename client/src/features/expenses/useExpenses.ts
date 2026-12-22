@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { socket, emitWriteAck } from '../../socket'
-import type { Expense, ExpenseAccount, ExpensePerson, UndoOffer } from '../../types'
+import type { Expense, ExpenseAccount, ExpenseFrequency, ExpensePerson, ExpenseRecurrence, UndoOffer } from '../../types'
 import { getIdentity, randomIdentityColor } from '../identity/identity'
 
 export interface ExpenseData {
   expenses: Expense[]
   people: ExpensePerson[]
   accounts?: ExpenseAccount[]   // sin él, el servidor aún no tiene cuentas
+  recurrences?: ExpenseRecurrence[]   // ídem, sin gastos que se repitan
 }
 
 // Lo que manda el formulario. Con `equal` van `participants` (las partes las
@@ -22,6 +23,14 @@ export interface ExpenseInput {
   shares?: Expense['shares']
   account_id?: string
   tag?: string             // '' = sin etiqueta; ausente = no tocarla
+  repeat?: ExpenseFrequency   // solo al crear
+}
+
+// Solo lo que cambia; lo demás se conserva.
+export type RecurrenceChanges = Partial<Omit<ExpenseInput, 'kind' | 'date' | 'account_id' | 'repeat'>> & {
+  frequency?: ExpenseFrequency
+  next_date?: string
+  paused?: boolean
 }
 
 export interface AccountChanges {
@@ -36,6 +45,7 @@ export interface SaveResult {
   expense?: Expense
   person?: ExpensePerson
   account?: ExpenseAccount
+  recurrence?: ExpenseRecurrence
 }
 
 // Más recientes primero (mismo orden que el servidor).
@@ -48,6 +58,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
   const [people, setPeople] = useState<ExpensePerson[]>(initial.people)
   // null = servidor sin cuentas: el módulo funciona como una sola lista.
   const [accounts, setAccounts] = useState<ExpenseAccount[] | null>(initial.accounts ?? null)
+  const [recurrences, setRecurrences] = useState<ExpenseRecurrence[] | null>(initial.recurrences ?? null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -63,12 +74,17 @@ export function useExpenses(room: string, initial: ExpenseData) {
     function onAccountDeleted(id: string) {
       setAccounts(prev => prev && prev.filter(x => x.id !== id))
       setExpenses(prev => prev.filter(e => e.account_id !== id))
+      setRecurrences(prev => prev && prev.filter(r => r.account_id !== id))
     }
+    function onRecurrenceCreated(r: ExpenseRecurrence) { setRecurrences(prev => !prev || prev.some(x => x.id === r.id) ? prev : [...prev, r]) }
+    function onRecurrenceUpdated(r: ExpenseRecurrence) { setRecurrences(prev => prev && prev.map(x => x.id === r.id ? r : x)) }
+    function onRecurrenceDeleted(id: string) { setRecurrences(prev => prev && prev.filter(x => x.id !== id)) }
     function onError(payload: { message?: string }) { setError(payload?.message ?? 'No se pudo guardar') }
-    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[]; expenseAccounts?: ExpenseAccount[] }) {
+    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[]; expenseAccounts?: ExpenseAccount[]; expenseRecurrences?: ExpenseRecurrence[] }) {
       setExpenses(payload.expenses ?? [])
       setPeople(payload.expensePeople ?? [])
       setAccounts(payload.expenseAccounts ?? null)
+      setRecurrences(payload.expenseRecurrences ?? null)
     }
 
     socket.on('expense-created', onCreated)
@@ -79,6 +95,9 @@ export function useExpenses(room: string, initial: ExpenseData) {
     socket.on('expense-account-created', onAccountCreated)
     socket.on('expense-account-updated', onAccountUpdated)
     socket.on('expense-account-deleted', onAccountDeleted)
+    socket.on('expense-recurrence-created', onRecurrenceCreated)
+    socket.on('expense-recurrence-updated', onRecurrenceUpdated)
+    socket.on('expense-recurrence-deleted', onRecurrenceDeleted)
     socket.on('expense-error', onError)
     socket.on('access-granted', onGranted)
     return () => {
@@ -90,6 +109,9 @@ export function useExpenses(room: string, initial: ExpenseData) {
       socket.off('expense-account-created', onAccountCreated)
       socket.off('expense-account-updated', onAccountUpdated)
       socket.off('expense-account-deleted', onAccountDeleted)
+      socket.off('expense-recurrence-created', onRecurrenceCreated)
+      socket.off('expense-recurrence-updated', onRecurrenceUpdated)
+      socket.off('expense-recurrence-deleted', onRecurrenceDeleted)
       socket.off('expense-error', onError)
       socket.off('access-granted', onGranted)
     }
@@ -104,6 +126,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
     expenses,
     people,
     accounts,
+    recurrences,
     error,
     clearError: () => setError(null),
     // Sin conexión se encola y resuelve `timeout`: se envía una vez al volver.
@@ -113,6 +136,9 @@ export function useExpenses(room: string, initial: ExpenseData) {
     updateExpense: (id: string, updatedAt: string, expense: ExpenseInput): Promise<SaveResult> =>
       emitWriteAck<SaveResult>('update-expense', { room, expense: { ...expense, id, updated_at: updatedAt }, ...who() }, { status: 'timeout' }),
     deleteExpense: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-expense', { room, id }, {}),
+    updateRecurrence: (id: string, updatedAt: string, changes: RecurrenceChanges): Promise<SaveResult> =>
+      emitWriteAck<SaveResult>('update-expense-recurrence', { room, recurrence: { ...changes, id, updated_at: updatedAt } }, { status: 'timeout' }),
+    deleteRecurrence: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-expense-recurrence', { room, id }, {}),
     addPerson: (name: string): Promise<SaveResult> =>
       emitWriteAck<SaveResult>('create-expense-person', { room, name, color: randomIdentityColor() }, { status: 'timeout' }),
     updatePerson: (id: string, changes: { name?: string; archived?: boolean }): Promise<SaveResult> =>

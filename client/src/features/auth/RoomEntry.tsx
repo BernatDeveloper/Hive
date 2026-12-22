@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './auth.css'
 import { socket, rememberRoom, forgetRoom, leaveRoom, clearQueue, getStoredRooms, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from '../../socket'
 import type { RememberedRoom } from '../../socket/session'
-import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpensePerson } from '../../types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson } from '../../types'
 import type { ExpenseData } from '../expenses/useExpenses'
 import HomeScreen from './HomeScreen'
 import CreateRoomForm from './CreateRoomForm'
@@ -31,6 +31,7 @@ interface AccessGranted {
   expenses?: Expense[]
   expensePeople?: ExpensePerson[]
   expenseAccounts?: ExpenseAccount[]
+  expenseRecurrences?: ExpenseRecurrence[]
   session_token?: string
 }
 
@@ -75,7 +76,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
   function enter(sent: RememberedRoom, payload: AccessGranted) {
     rememberRoom(sent, payload.session_token)
     onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks,
-      { expenses: payload.expenses ?? [], people: payload.expensePeople ?? [], accounts: payload.expenseAccounts })
+      { expenses: payload.expenses ?? [], people: payload.expensePeople ?? [], accounts: payload.expenseAccounts, recurrences: payload.expenseRecurrences })
   }
 
   function handleEnterSaved(saved: RememberedRoom) {

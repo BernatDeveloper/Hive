@@ -139,6 +139,28 @@ export interface Expense {
   last_editor_color: string | null
   account_id?: string           // ausente con un servidor anterior a las cuentas
   tag?: string | null           // etiqueta libre; solo en gastos
+  recurrence_id?: string | null // repetición que lo creó, si la hay
+}
+
+export type ExpenseFrequency = 'monthly' | 'yearly'
+
+// Gasto que se repite: la plantilla y cuándo toca el siguiente.
+export interface ExpenseRecurrence {
+  id: string
+  room: string
+  account_id: string
+  description: string
+  amount_cents: number
+  paid_by: string
+  split_mode: 'equal' | 'exact'
+  shares: ExpenseShare[]
+  tag: string | null
+  frequency: ExpenseFrequency
+  start_date: string            // fija el día del mes
+  next_date: string             // YYYY-MM-DD
+  paused: boolean
+  created_at: string
+  updated_at: string
 }
 
 export interface Note {

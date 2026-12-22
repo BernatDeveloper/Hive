@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import '../../shared/modal.css'
-import type { Expense, ExpensePerson } from '../../types'
+import type { Expense, ExpenseFrequency, ExpensePerson, ExpenseRecurrence } from '../../types'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import DiscardDialog from '../../shared/DiscardDialog'
 import DateField from '../../shared/DateField'
@@ -11,10 +11,18 @@ import { formatRelativeTime } from '../../shared/relativeTime'
 import { formatLocalDate } from '../calendar/dateUtils'
 import { cleanTag } from '../bookmarks/bookmarkUtils'
 import { centsToInput, formatCents, parseAmount, splitEqual } from './money'
-import type { ExpenseInput, SaveResult } from './useExpenses'
+import { FREQUENCY_LABELS, nextOccurrence } from './recurrence'
+import type { ExpenseInput, RecurrenceChanges, SaveResult } from './useExpenses'
+
+const dayMonth = (day: string) =>
+  new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
 
 interface Props {
   expense: Expense | null   // null = gasto nuevo
+  // Con ella, el formulario edita la repetición en vez de un gasto.
+  recurrence?: ExpenseRecurrence
+  canRepeat?: boolean       // el servidor admite gastos que se repiten
+  onSaveRecurrence?: (changes: RecurrenceChanges) => Promise<SaveResult>
   people: ExpensePerson[]
   defaultPayer: string | null
   tags: string[]            // ya usadas, para sugerirlas
@@ -25,19 +33,22 @@ interface Props {
   onClose: () => void
 }
 
-export default function ExpenseModal({ expense, people, defaultPayer, tags, onSave, onDelete, onReload, onClose }: Props) {
+export default function ExpenseModal({ expense, recurrence, canRepeat, onSaveRecurrence, people, defaultPayer, tags, onSave, onDelete, onReload, onClose }: Props) {
   const [initial] = useState(() => {
     const active = people.filter(p => !p.archived).map(p => p.id)
+    const source = expense ?? recurrence
     return {
-      description: expense?.description ?? '',
-      tag: expense?.tag ?? '',
-      amount: expense ? centsToInput(expense.amount_cents) : '',
-      paidBy: expense?.paid_by ?? (defaultPayer && active.includes(defaultPayer) ? defaultPayer : active[0] ?? ''),
-      date: expense?.date ?? formatLocalDate(new Date()),
-      mode: expense?.split_mode ?? ('equal' as const),
-      participants: expense ? expense.shares.map(s => s.person_id) : active,
+      description: source?.description ?? '',
+      tag: source?.tag ?? '',
+      amount: source ? centsToInput(source.amount_cents) : '',
+      paidBy: source?.paid_by ?? (defaultPayer && active.includes(defaultPayer) ? defaultPayer : active[0] ?? ''),
+      date: expense?.date ?? recurrence?.next_date ?? formatLocalDate(new Date()),
+      mode: source?.split_mode ?? ('equal' as const),
+      participants: source ? source.shares.map(s => s.person_id) : active,
+      frequency: recurrence?.frequency ?? ('none' as ExpenseFrequency | 'none'),
+      paused: recurrence?.paused ?? false,
       // Un texto por persona, para poder compararlo entero al detectar cambios.
-      exact: Object.fromEntries((expense?.shares ?? []).map(s => [s.person_id, centsToInput(s.share_cents)])) as Record<string, string>,
+      exact: Object.fromEntries((source?.shares ?? []).map(s => [s.person_id, centsToInput(s.share_cents)])) as Record<string, string>,
     }
   })
   const [description, setDescription] = useState(initial.description)
@@ -50,6 +61,8 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
   const [mode, setMode] = useState<'equal' | 'exact'>(initial.mode)
   const [participants, setParticipants] = useState<string[]>(initial.participants)
   const [exact, setExact] = useState(initial.exact)
+  const [frequency, setFrequency] = useState(initial.frequency)
+  const [paused, setPaused] = useState(initial.paused)
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<SaveResult | null>(null)
@@ -57,7 +70,7 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
   const guard = useDiscardGuard(
     hasChanges(
       { ...initial, exact: JSON.stringify(initial.exact) },
-      { description, tag, amount, paidBy, date, mode, participants, exact: JSON.stringify(exact) },
+      { description, tag, amount, paidBy, date, mode, participants, frequency, paused, exact: JSON.stringify(exact) },
     ),
     onClose,
   )
@@ -75,7 +88,8 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
 
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? '—'
   // Las personas archivadas solo aparecen en los gastos en los que ya estaban.
-  const involved = new Set(expense ? [expense.paid_by, ...expense.shares.map(s => s.person_id)] : [])
+  const stored = expense ?? recurrence
+  const involved = new Set(stored ? [stored.paid_by, ...stored.shares.map(s => s.person_id)] : [])
   const eligible = people.filter(p => !p.archived || involved.has(p.id))
 
   const cents = parseAmount(amount)
@@ -87,6 +101,12 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
 
   const descriptionError = !description.trim() ? 'Escribe una descripción' : null
   const amountError = cents === null ? 'Escribe un importe, por ejemplo 12,50' : null
+  // Pausar no depende de que la plantilla siga siendo válida.
+  const onlyPause = recurrence !== undefined && paused && !initial.paused && !hasChanges(
+    { ...initial, paused: true, exact: JSON.stringify(initial.exact) },
+    { description, tag, amount, paidBy, date, mode, participants, frequency, paused, exact: JSON.stringify(exact) },
+  )
+
   const splitError = mode === 'equal'
     ? participants.length === 0 ? 'Elige entre quién se reparte'
       : cents !== null && cents < participants.length ? 'El importe es demasiado pequeño para repartirlo' : null
@@ -104,17 +124,27 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
 
   async function handleSave() {
     setTried(true)
-    if (descriptionError || amountError || splitError || cents === null || saving) return
+    if (saving || (!onlyPause && (descriptionError || amountError || splitError || cents === null))) return
     setSaving(true)
     setFailure(null)
-    const base = { description: description.trim(), amount_cents: cents, paid_by: paidBy, date, split_mode: mode, tag }
-    const res = await onSave(mode === 'equal'
-      ? { ...base, participants }
-      : { ...base, shares: shares as { person_id: string; share_cents: number }[] })
+    const base = { description: description.trim(), amount_cents: cents!, paid_by: paidBy, split_mode: mode, tag }
+    const split = mode === 'equal' ? { participants } : { shares: shares as { person_id: string; share_cents: number }[] }
+    // De una repetición, la fecha y la pausa solo se mandan si se han tocado:
+    // así no se pisa lo que el servidor haya avanzado entretanto.
+    const res = recurrence && onSaveRecurrence
+      ? await onSaveRecurrence(onlyPause ? { paused: true } : {
+        ...base, ...split,
+        frequency: frequency as ExpenseFrequency,
+        ...(date !== initial.date && { next_date: date }),
+        ...(paused !== initial.paused && { paused }),
+      })
+      : await onSave({ ...base, ...split, date, ...(frequency !== 'none' && { repeat: frequency }) })
     // `timeout` = sin respuesta: queda encolado y se enviará al reconectar.
     if (res.status === 'ok' || res.status === 'timeout') onClose()
     else { setFailure(res); setSaving(false) }
   }
+
+  const title = recurrence ? 'Gasto que se repite' : expense ? 'Editar gasto' : 'Nuevo gasto'
 
   return (
     <>
@@ -123,12 +153,12 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
           className="modal expense-modal"
           ref={sheetRef}
           role="dialog"
-          aria-label={expense ? 'Editar gasto' : 'Nuevo gasto'}
+          aria-label={title}
           onClick={e => e.stopPropagation()}
         >
           <div className="modal-drag-handle" />
           <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Cerrar">×</button>
-          <h3>{expense ? 'Editar gasto' : 'Nuevo gasto'}</h3>
+          <h3>{title}</h3>
           {expense?.last_editor_name && (
             <p className="expense-modal-meta">
               Editado por <strong>{expense.last_editor_name}</strong> · {formatRelativeTime(expense.updated_at)}
@@ -142,7 +172,7 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
             value={description}
             maxLength={200}
             placeholder="Cena, gasolina, alquiler…"
-            autoFocus={!expense}
+            autoFocus={!stored}
             onChange={e => setDescription(e.target.value)}
           />
           {tried && descriptionError && <p className="field-error">{descriptionError}</p>}
@@ -192,10 +222,39 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
               />
             </div>
             <div>
-              <span className="expense-modal-label">Fecha</span>
+              <span className="expense-modal-label">{recurrence ? 'Próximo' : 'Fecha'}</span>
               <DateField type="date" value={date} onChange={v => { if (v) setDate(v) }} />
             </div>
           </div>
+
+          {(recurrence || (!expense && canRepeat)) && (
+            <>
+              <span className="expense-modal-label">Repetir</span>
+              <SelectPopover
+                triggerLabel="Repetir"
+                value={frequency}
+                onChange={setFrequency}
+                options={[
+                  ...(recurrence ? [] : [{ value: 'none' as const, label: 'No se repite' }]),
+                  { value: 'monthly' as const, label: FREQUENCY_LABELS.monthly },
+                  { value: 'yearly' as const, label: FREQUENCY_LABELS.yearly },
+                ]}
+              />
+              {!recurrence && frequency !== 'none' && (
+                <p className="expense-repeat-hint">
+                  {date < formatLocalDate(new Date())
+                    ? 'Se apuntarán también los que ya tocaban desde esa fecha.'
+                    : `El siguiente se apuntará solo el ${dayMonth(nextOccurrence(date, date, frequency))}.`}
+                </p>
+              )}
+              {recurrence && (
+                <label className="expense-split-person">
+                  <input type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)} />
+                  <span>En pausa</span>
+                </label>
+              )}
+            </>
+          )}
 
           <span className="expense-modal-label">Reparto</span>
           <div className="expense-mode" role="group" aria-label="Tipo de reparto">
@@ -247,12 +306,13 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
 
           {failure && (
             <div className="expense-failure" role="alert">
-              {failure.status === 'conflict' && failure.expense ? (
+              {failure.status === 'conflict' && failure.recurrence ? 'Otra persona cambió esta repetición. Cierra y vuelve a abrirla.'
+                : failure.status === 'conflict' && failure.expense ? (
                 <>
                   <span>Otra persona cambió este gasto mientras lo editabas (ahora: {nameOf(failure.expense.paid_by)} paga {formatCents(failure.expense.amount_cents)}).</span>
                   <button type="button" className="btn-secondary" onClick={() => onReload(failure.expense!)}>Cargar sus cambios</button>
                 </>
-              ) : failure.status === 'not-found' ? 'Otra persona eliminó este gasto.'
+              ) : failure.status === 'not-found' ? (recurrence ? 'Otra persona quitó esta repetición.' : 'Otra persona eliminó este gasto.')
                 : failure.message ?? 'No se pudo guardar el gasto.'}
             </div>
           )}
@@ -261,7 +321,11 @@ export default function ExpenseModal({ expense, people, defaultPayer, tags, onSa
             <button type="button" className="btn-primary" onClick={handleSave} disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar'}
             </button>
-            {expense && <button type="button" className="btn-danger" onClick={() => { onDelete(); onClose() }}>Eliminar</button>}
+            {(expense || recurrence) && (
+              <button type="button" className="btn-danger" onClick={() => { onDelete(); onClose() }}>
+                {recurrence ? 'Dejar de repetir' : 'Eliminar'}
+              </button>
+            )}
             <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
           </div>
         </div>
