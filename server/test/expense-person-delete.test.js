@@ -2,7 +2,7 @@ import { test, before, after, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { db } from '../db/connection.js'
-import { getExpensePeople, getExpenseAccounts } from '../db/index.js'
+import { getExpensePeople, getExpenseAccounts, upsertRoomMember } from '../db/index.js'
 import { todayIn } from '../lib/time.js'
 import { startTestServer, connect, once, emitAck } from './helpers.js'
 
@@ -94,4 +94,19 @@ test('no alcanza a personas de otra sala', async () => {
   const other = await setup()
   assert.equal((await remove(mine, other.ids[0])).status, 'not-found')
   assert.ok(exists(other.name, other.ids[0]))
+})
+
+test('quien se llama como un miembro de la sala no se borra', async () => {
+  const room = await setup()
+  upsertRoomMember(room.name, 'dispositivo-1', ' eva ', '#0071e3')
+  assert.equal((await remove(room, room.ids[2])).status, 'invalid')
+  assert.ok(exists(room.name, room.ids[2]))
+  assert.equal((await remove(room, room.ids[1])).status, 'ok')
+})
+
+test('un "Invitado" en la sala no protege a nadie', async () => {
+  const room = await setup()
+  const { person } = await emitAck(room.s, 'create-expense-person', { room: room.name, name: 'Invitado' })
+  upsertRoomMember(room.name, 'dispositivo-2', 'Invitado', '#0071e3')
+  assert.equal((await remove(room, person.id)).status, 'ok')
 })
