@@ -54,6 +54,7 @@ export const LIMITS = {
     push_subscription: 100,
     expense: 10_000,
     expense_person: 100,
+    expense_account: 300,
   },
 
   // ─── HTTP ───

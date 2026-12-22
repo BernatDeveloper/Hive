@@ -19,6 +19,7 @@ export const MAX = {
   noteTitle: 200,
   noteBody: 100_000,
   expensePersonName: 40,
+  expenseAccountName: 60,
   expenseDescription: 200,
   expenseCents: 1_000_000_000, // 10 millones de euros
   expenseShares: 100,

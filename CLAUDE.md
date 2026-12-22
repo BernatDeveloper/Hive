@@ -183,6 +183,8 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - `expense_person`: personas de la sala (`name`, `color?`, `archived`). No son dispositivos ni `room_member`
 - `expense`: `kind` (`expense` | `payment`), `description`, `amount_cents`, `paid_by`, `date` (`YYYY-MM-DD`), `split_mode` (`equal` | `exact`), `updated_at` (concurrencia optimista) y atribución
 - `expense_share`: `(expense_id, person_id, share_cents)`. Céntimos enteros; la suma es el importe. Un pago tiene una sola parte: quien cobra
+- `expense_account` (`name`, `closed`, `is_default`) y `expense_account_person`: cuentas que agrupan gastos (una cena, un viaje, el piso). `expense.account_id` es su cuenta y no cambia al editar. Participantes = subconjunto de las personas de la sala; no se quita a quien tiene gastos en la cuenta. Cerrada: no admite gastos nuevos, sí pagos
+- Los gastos sin cuenta (anteriores, o de un cliente que no envía `account_id`) van a "General" (`is_default`): la migración mueve los existentes (`moveExpensesToDefaultAccount`) y los nuevos añaden a sus personas a esa cuenta. La interfaz aún no muestra cuentas
 - Los gastos cuentan como actividad en la limpieza de salas. Interfaz en `features/expenses/`
 
 ## Eventos Socket.io
@@ -222,6 +224,9 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `create-expense` | `{ room, expense: { kind?, description, amount_cents, paid_by, date, split_mode, participants \| shares }, editor_name?, editor_color? }` | `expense-created` + **ack** `{ status: 'ok', expense }`. Con `equal` llegan `participants` y las partes las calcula el servidor; con `exact`, `shares` (`{ person_id, share_cents }`) que sumen el importe. Datos no válidos → ack `{ status: 'invalid', message }` (sin ack: `expense-error`) |
 | `update-expense` | `{ room, expense: { id, updated_at, …mismos campos }, editor_name?, editor_color? }` | `expense-updated` + **ack** `ok` / `conflict` (con el `expense` actual) / `not-found` / `invalid` |
 | `delete-expense` | `{ room, id }` | `expense-deleted` (`id`) + ack `{ undoToken, label }` |
+| `create-expense-account` | `{ room, name, person_ids }` | `expense-account-created` + **ack** `{ status: 'ok', account }`. Nombre ≤60; al menos una persona no archivada |
+| `update-expense-account` | `{ room, id, name?, closed?, person_ids? }` | `expense-account-updated` + **ack** `ok` / `not-found` / `invalid` |
+| `delete-expense-account` | `{ room, id }` | `expense-account-deleted` (`id`; el cliente quita también sus gastos) + ack `{ undoToken, label }`. Deshacer re-emite la cuenta y sus gastos |
 | `undo-delete` | `{ room, token }` | re-inserta lo borrado y difunde su `*-created`; ack `{ ok, expired? }` |
 | `get-presence` | `—` | `presence` (`{ people: { name, color, online, last_seen_at }[] }`) al emisor |
 | `update-identity` | `{ name, identity: { name, color } }` | `presence` (room broadcast, mismo formato que `get-presence`). Refresca en vivo el nombre/color de este socket en la sala (MEJORAS-3) y, si entró con `device_id`, su fila de `room_member` — no toca `last_editor_*` de eventos/notas (esos son históricos a propósito) |
@@ -250,6 +255,7 @@ socket (`sockets/presence.js`).
   bookmarks: Bookmark[]
   expenses: Expense[]
   expensePeople: ExpensePerson[]
+  expenseAccounts: ExpenseAccount[]   // { id, room, name, closed, person_ids, created_at }
   session_token?: string   // solo al entrar con contraseña
 }
 ```

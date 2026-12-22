@@ -61,9 +61,9 @@ function insertShares(expenseId, shares) {
 
 const insertExpense = () => db.prepare(`
   INSERT OR IGNORE INTO expense
-    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color)
+    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color, account_id)
   VALUES
-    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color)
+    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color, @account_id)
 `)
 
 export function createExpense(room, fields, editorName, editorColor) {
@@ -83,6 +83,7 @@ export function createExpense(room, fields, editorName, editorColor) {
 // El llamante ya ha comprobado que existe y que la versión base sigue vigente.
 export function updateExpense(current, fields, editorName, editorColor) {
   const { shares, ...columns } = fields
+  delete columns.account_id // un gasto no cambia de cuenta
   db.transaction(() => {
     db.prepare(`
       UPDATE expense SET kind = @kind, description = @description, amount_cents = @amount_cents, paid_by = @paid_by,
@@ -107,8 +108,101 @@ export function deleteExpense(room, id) {
 
 export function restoreExpense(expense) {
   const { shares, ...row } = expense
+  // Si entretanto se borró su cuenta, no hay donde devolverlo.
+  if (!getExpenseAccount(row.room, row.account_id)) return null
   db.transaction(() => {
     if (insertExpense().run(row).changes) insertShares(row.id, shares)
   })()
   return getExpense(row.room, row.id)
+}
+
+// ─── Cuentas ───
+// Hacia el cliente no sale `is_default`; sí `person_ids`.
+
+const personIdsOf = accountId =>
+  db.prepare('SELECT person_id FROM expense_account_person WHERE account_id = ? ORDER BY person_id').all(accountId).map(r => r.person_id)
+
+const toClientAccount = ({ is_default, ...row }) => ({ ...row, closed: Boolean(row.closed), person_ids: personIdsOf(row.id) })
+
+export function getExpenseAccounts(room) {
+  return db.prepare('SELECT * FROM expense_account WHERE room = ? ORDER BY created_at, rowid').all(room).map(toClientAccount)
+}
+
+export function getExpenseAccount(room, id) {
+  const row = db.prepare('SELECT * FROM expense_account WHERE id = ? AND room = ?').get(id, room)
+  return row ? toClientAccount(row) : null
+}
+
+export function isDefaultAccount(room, id) {
+  return Boolean(db.prepare('SELECT 1 FROM expense_account WHERE id = ? AND room = ? AND is_default = 1').get(id, room))
+}
+
+export function addAccountPeople(accountId, personIds) {
+  const insert = db.prepare('INSERT OR IGNORE INTO expense_account_person (account_id, person_id) VALUES (?, ?)')
+  let added = 0
+  for (const personId of personIds) added += insert.run(accountId, personId).changes
+  return added > 0
+}
+
+export function createExpenseAccount(room, name, personIds, { isDefault = false } = {}) {
+  const row = { id: randomUUID(), room, name, closed: 0, is_default: Number(isDefault), created_at: new Date().toISOString() }
+  db.transaction(() => {
+    db.prepare(`
+      INSERT INTO expense_account (id, room, name, closed, is_default, created_at)
+      VALUES (@id, @room, @name, @closed, @is_default, @created_at)
+    `).run(row)
+    addAccountPeople(row.id, personIds)
+  })()
+  return getExpenseAccount(room, row.id)
+}
+
+// Cuenta para un gasto que llega sin ella; se crea la primera vez.
+export function useDefaultAccount(room, personIds) {
+  const existing = db.prepare('SELECT id FROM expense_account WHERE room = ? AND is_default = 1').get(room)
+  if (!existing) return { account: createExpenseAccount(room, 'General', personIds, { isDefault: true }), created: true }
+  const changed = addAccountPeople(existing.id, personIds)
+  return { account: getExpenseAccount(room, existing.id), changed }
+}
+
+// El llamante ya ha comprobado que la cuenta es de la sala.
+export function updateExpenseAccount(room, id, { name, closed, personIds }) {
+  db.transaction(() => {
+    db.prepare('UPDATE expense_account SET name = COALESCE(?, name), closed = COALESCE(?, closed) WHERE id = ? AND room = ?')
+      .run(name ?? null, closed == null ? null : Number(closed), id, room)
+    if (personIds) {
+      db.prepare('DELETE FROM expense_account_person WHERE account_id = ?').run(id)
+      addAccountPeople(id, personIds)
+    }
+  })()
+  return getExpenseAccount(room, id)
+}
+
+// Ids de quienes pagan o participan en algún gasto de la cuenta.
+export function peopleWithExpenses(accountId) {
+  return db.prepare(`
+    SELECT paid_by AS id FROM expense WHERE account_id = ?
+    UNION SELECT s.person_id FROM expense_share s JOIN expense e ON e.id = s.expense_id WHERE e.account_id = ?
+  `).all(accountId, accountId).map(r => r.id)
+}
+
+// Devuelve lo borrado (para deshacer) o null. Los gastos caen en cascada.
+export function deleteExpenseAccount(room, id) {
+  const row = db.prepare('SELECT * FROM expense_account WHERE id = ? AND room = ?').get(id, room)
+  if (!row) return null
+  const deleted = { row, personIds: personIdsOf(id), expenses: getExpenses(room).filter(e => e.account_id === id) }
+  db.prepare('DELETE FROM expense_account WHERE id = ?').run(id)
+  return deleted
+}
+
+export function restoreExpenseAccount({ row, personIds, expenses }) {
+  db.transaction(() => {
+    // Si mientras tanto nació otra "General", la restaurada deja de serlo.
+    const taken = db.prepare('SELECT 1 FROM expense_account WHERE room = ? AND is_default = 1').get(row.room)
+    db.prepare(`
+      INSERT OR IGNORE INTO expense_account (id, room, name, closed, is_default, created_at)
+      VALUES (@id, @room, @name, @closed, @is_default, @created_at)
+    `).run({ ...row, is_default: taken ? 0 : row.is_default })
+    addAccountPeople(row.id, personIds)
+  })()
+  return { account: getExpenseAccount(row.room, row.id), expenses: expenses.map(restoreExpense).filter(Boolean) }
 }

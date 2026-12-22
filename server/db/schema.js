@@ -163,6 +163,28 @@ export function createSchema() {
     )
   `)
 
+  // Cuentas: agrupan gastos (una cena, un viaje, el piso). Sus participantes son
+  // un subconjunto de las personas de la sala. `is_default` marca "General",
+  // donde caen los gastos anteriores a las cuentas y los de clientes antiguos.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense_account (
+      id         TEXT PRIMARY KEY,
+      room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      name       TEXT NOT NULL,
+      closed     INTEGER NOT NULL DEFAULT 0,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )
+  `)
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense_account_person (
+      account_id TEXT NOT NULL REFERENCES expense_account(id) ON DELETE CASCADE,
+      person_id  TEXT NOT NULL REFERENCES expense_person(id) ON DELETE CASCADE,
+      PRIMARY KEY (account_id, person_id)
+    )
+  `)
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS expense (
       id                TEXT PRIMARY KEY,
@@ -176,7 +198,8 @@ export function createSchema() {
       created_at        TEXT NOT NULL,
       updated_at        TEXT NOT NULL,
       last_editor_name  TEXT,
-      last_editor_color TEXT
+      last_editor_color TEXT,
+      account_id        TEXT REFERENCES expense_account(id) ON DELETE CASCADE
     )
   `)
 
@@ -213,6 +236,7 @@ export function createSchema() {
     CREATE INDEX IF NOT EXISTS idx_bookmark_room      ON bookmark(room);
     CREATE INDEX IF NOT EXISTS idx_expense_room        ON expense(room);
     CREATE INDEX IF NOT EXISTS idx_expense_person_room ON expense_person(room);
+    CREATE INDEX IF NOT EXISTS idx_expense_account_room ON expense_account(room);
     CREATE INDEX IF NOT EXISTS idx_push_sub_room      ON push_subscription(room);
   `)
 }

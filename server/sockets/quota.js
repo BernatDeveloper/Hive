@@ -10,6 +10,7 @@ const NAMES = {
   push_subscription: 'dispositivos con avisos',
   expense: 'gastos',
   expense_person: 'personas en gastos',
+  expense_account: 'cuentas de gastos',
 }
 
 // true = cabe; false = se ha avisado al emisor por su evento de error y el
