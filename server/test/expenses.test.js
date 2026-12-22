@@ -7,7 +7,7 @@ import { splitEqual } from '../sockets/expenses.js'
 import { startTestServer, connect, once, emitAck } from './helpers.js'
 
 const PERSON_KEYS = ['id', 'room', 'name', 'color', 'archived', 'created_at']
-const EXPENSE_KEYS = ['id', 'room', 'kind', 'description', 'amount_cents', 'paid_by', 'date', 'split_mode', 'shares', 'created_at', 'updated_at', 'last_editor_name', 'last_editor_color', 'account_id']
+const EXPENSE_KEYS = ['id', 'room', 'kind', 'description', 'amount_cents', 'paid_by', 'date', 'split_mode', 'shares', 'created_at', 'updated_at', 'last_editor_name', 'last_editor_color', 'account_id', 'tag']
 
 let server
 let ips = 0

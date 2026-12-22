@@ -199,7 +199,8 @@ export function createSchema() {
       updated_at        TEXT NOT NULL,
       last_editor_name  TEXT,
       last_editor_color TEXT,
-      account_id        TEXT REFERENCES expense_account(id) ON DELETE CASCADE
+      account_id        TEXT REFERENCES expense_account(id) ON DELETE CASCADE,
+      tag               TEXT
     )
   `)
 

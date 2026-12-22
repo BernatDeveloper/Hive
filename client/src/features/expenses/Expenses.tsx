@@ -6,6 +6,7 @@ import PeopleModal from './PeopleModal'
 import PaymentModal from './PaymentModal'
 import Balances from './Balances'
 import Summary from './Summary'
+import { usedTags } from './summary'
 import AccountList from './AccountList'
 import AccountModal from './AccountModal'
 import { lockedPeople, summarizeAccount } from './accounts'
@@ -186,7 +187,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
                       </span>
                       <span className="expense-row-detail">
                         {e.kind === 'payment' ? 'Pago'
-                          : `Paga ${nameOf(e.paid_by)} · ${e.shares.length === 1 ? `para ${nameOf(e.shares[0].person_id)}` : `entre ${e.shares.length}`}`}
+                          : `Paga ${nameOf(e.paid_by)} · ${e.shares.length === 1 ? `para ${nameOf(e.shares[0].person_id)}` : `entre ${e.shares.length}`}${e.tag ? ` · #${e.tag}` : ''}`}
                       </span>
                     </span>
                     <span className="expense-row-amount">{formatCents(e.amount_cents)}</span>
@@ -205,6 +206,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
           expense={open === 'new' ? null : open}
           people={people}
           defaultPayer={readPayer(room)}
+          tags={usedTags(allExpenses)}
           onSave={save}
           onDelete={() => { if (open !== 'new') onDelete(open.id) }}
           onReload={setOpen}

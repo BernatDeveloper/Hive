@@ -7,7 +7,7 @@ tiene una **sala** protegida con contraseña y comparte en ella:
 - **Listas** — tareas o compra, con progreso y "quién la modificó por última vez".
 - **Notas** — con checklists, fijadas y edición concurrente segura.
 - **Marcadores** — guarda enlaces (también desde "Compartir" del móvil) con vista previa, etiquetas y filtros.
-- **Gastos** — separa cada cosa en su cuenta (una cena, un viaje, el piso), apunta quién paga qué y cómo se reparte (a partes iguales o por importes exactos), mira quién debe a quién marca los pagos y consulta el resumen por mes o año.
+- **Gastos** — separa cada cosa en su cuenta (una cena, un viaje, el piso), apunta quién paga qué y cómo se reparte (a partes iguales o por importes exactos), mira quién debe a quién marca los pagos y consulta el resumen por mes o año y por etiquetas.
 
 Sin cuentas: se entra con el nombre de la sala y su contraseña. Cada dispositivo elige un nombre y un color
 para que el resto vea quién está conectado y quién hizo cada cambio. Es una PWA instalable.

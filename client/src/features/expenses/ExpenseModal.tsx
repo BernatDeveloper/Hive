@@ -9,6 +9,7 @@ import { useDiscardGuard } from '../../shared/useDiscardGuard'
 import { hasChanges } from '../../shared/hasChanges'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import { formatLocalDate } from '../calendar/dateUtils'
+import { cleanTag } from '../bookmarks/bookmarkUtils'
 import { centsToInput, formatCents, parseAmount, splitEqual } from './money'
 import type { ExpenseInput, SaveResult } from './useExpenses'
 
@@ -16,6 +17,7 @@ interface Props {
   expense: Expense | null   // null = gasto nuevo
   people: ExpensePerson[]
   defaultPayer: string | null
+  tags: string[]            // ya usadas, para sugerirlas
   onSave: (input: ExpenseInput) => Promise<SaveResult>
   onDelete: () => void
   // Tras un conflicto: reabrir con la versión que hay ahora en el servidor.
@@ -23,11 +25,12 @@ interface Props {
   onClose: () => void
 }
 
-export default function ExpenseModal({ expense, people, defaultPayer, onSave, onDelete, onReload, onClose }: Props) {
+export default function ExpenseModal({ expense, people, defaultPayer, tags, onSave, onDelete, onReload, onClose }: Props) {
   const [initial] = useState(() => {
     const active = people.filter(p => !p.archived).map(p => p.id)
     return {
       description: expense?.description ?? '',
+      tag: expense?.tag ?? '',
       amount: expense ? centsToInput(expense.amount_cents) : '',
       paidBy: expense?.paid_by ?? (defaultPayer && active.includes(defaultPayer) ? defaultPayer : active[0] ?? ''),
       date: expense?.date ?? formatLocalDate(new Date()),
@@ -38,6 +41,9 @@ export default function ExpenseModal({ expense, people, defaultPayer, onSave, on
     }
   })
   const [description, setDescription] = useState(initial.description)
+  const [tag, setTag] = useState(initial.tag)
+  // Escondida hasta que se usa: no estorba a quien no quiere etiquetas.
+  const [tagOpen, setTagOpen] = useState(() => initial.tag !== '' || tags.length > 0)
   const [amount, setAmount] = useState(initial.amount)
   const [paidBy, setPaidBy] = useState(initial.paidBy)
   const [date, setDate] = useState(initial.date)
@@ -51,7 +57,7 @@ export default function ExpenseModal({ expense, people, defaultPayer, onSave, on
   const guard = useDiscardGuard(
     hasChanges(
       { ...initial, exact: JSON.stringify(initial.exact) },
-      { description, amount, paidBy, date, mode, participants, exact: JSON.stringify(exact) },
+      { description, tag, amount, paidBy, date, mode, participants, exact: JSON.stringify(exact) },
     ),
     onClose,
   )
@@ -101,7 +107,7 @@ export default function ExpenseModal({ expense, people, defaultPayer, onSave, on
     if (descriptionError || amountError || splitError || cents === null || saving) return
     setSaving(true)
     setFailure(null)
-    const base = { description: description.trim(), amount_cents: cents, paid_by: paidBy, date, split_mode: mode }
+    const base = { description: description.trim(), amount_cents: cents, paid_by: paidBy, date, split_mode: mode, tag }
     const res = await onSave(mode === 'equal'
       ? { ...base, participants }
       : { ...base, shares: shares as { person_id: string; share_cents: number }[] })
@@ -140,6 +146,29 @@ export default function ExpenseModal({ expense, people, defaultPayer, onSave, on
             onChange={e => setDescription(e.target.value)}
           />
           {tried && descriptionError && <p className="field-error">{descriptionError}</p>}
+
+          {tagOpen ? (
+            <>
+              <label htmlFor="expense-tag">Etiqueta (opcional)</label>
+              <input
+                id="expense-tag"
+                value={tag}
+                maxLength={30}
+                placeholder="comida, transporte…"
+                autoCapitalize="none"
+                onChange={e => setTag(e.target.value)}
+              />
+              {tags.length > 0 && (
+                <div className="expense-tags" role="group" aria-label="Etiquetas usadas">
+                  {tags.slice(0, 8).map(t => (
+                    <button key={t} type="button" aria-pressed={cleanTag(tag) === t} onClick={() => setTag(cleanTag(tag) === t ? '' : t)}>#{t}</button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <button type="button" className="btn-ghost expense-tag-add" onClick={() => setTagOpen(true)}>+ Etiqueta</button>
+          )}
 
           <label htmlFor="expense-amount">Importe (€)</label>
           <input

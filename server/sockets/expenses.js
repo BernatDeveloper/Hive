@@ -28,6 +28,15 @@ function isDay(v) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v)
 }
 
+// Una etiqueta libre por gasto, en minúsculas y sin `#`. Vacía = sin etiqueta.
+// `undefined` = el cliente no la conoce: se conserva la que hubiera.
+function parseTag(value, current) {
+  if (value === undefined) return { tag: current?.tag ?? null }
+  if (value !== null && typeof value !== 'string') return { error: 'La etiqueta no es válida' }
+  const tag = (value ?? '').trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('es')
+  return tag.length > MAX.expenseTag ? { error: 'La etiqueta es demasiado larga' } : { tag: tag || null }
+}
+
 // Valida un gasto entrante contra las personas de su cuenta y devuelve los campos
 // a guardar, o `{ error }`. Con `equal` llegan `participants` y las partes las
 // calcula el servidor; con `exact` llegan las `shares`.
@@ -45,6 +54,9 @@ function parseExpense(room, input, current) {
   const description = typeof input.description === 'string' ? input.description.trim() : ''
   if (description.length > MAX.expenseDescription) return { error: 'La descripción es demasiado larga' }
   if (kind === 'expense' && !description) return { error: 'Escribe una descripción' }
+
+  const tagged = parseTag(input.tag, current)
+  if (tagged.error) return tagged
 
   const legacy = input.account_id == null
   const accountId = current ? current.account_id : input.account_id
@@ -91,7 +103,7 @@ function parseExpense(room, input, current) {
     account,
     anyone,
     involved: [paid_by, ...shares.map(s => s.person_id)],
-    fields: { kind, description, amount_cents, paid_by, date, split_mode, shares },
+    fields: { kind, description, amount_cents, paid_by, date, split_mode, shares, tag: tagged.tag },
   }
 }
 

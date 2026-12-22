@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense } from '../../types'
-import { monthsOf, periodTotal, shiftPeriod, totalsByPerson } from './summary'
+import { monthsOf, periodTotal, shiftPeriod, totalsByPerson, totalsByTag, usedTags } from './summary'
 
 const expense = (date: string, amount_cents: number, account_id: string, kind: Expense['kind'] = 'expense') => ({
   date, amount_cents, account_id, kind, paid_by: 'ana',
@@ -32,6 +32,12 @@ describe('resumen', () => {
     const totals = totalsByPerson(list, '2026-01')
     expect(totals.get('ana')).toEqual({ paid: 1600, share: 800 })
     expect(totals.get('luis')).toEqual({ paid: 0, share: 800 })
+  })
+
+  it('desglosa por etiqueta sumando el total, con lo no etiquetado al final', () => {
+    const tagged = list.map((e, i) => ({ ...e, tag: i === 1 ? null : i === 2 ? 'comida' : 'luz' }))
+    expect(totalsByTag(tagged, '2026')).toEqual([{ tag: 'comida', cents: 600 }, { tag: 'luz', cents: 200 }, { tag: null, cents: 1000 }])
+    expect(usedTags(tagged)).toEqual(['luz', 'comida'])
   })
 
   it('cambia de periodo cruzando el año', () => {

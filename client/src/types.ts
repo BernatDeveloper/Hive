@@ -138,6 +138,7 @@ export interface Expense {
   last_editor_name: string | null
   last_editor_color: string | null
   account_id?: string           // ausente con un servidor anterior a las cuentas
+  tag?: string | null           // etiqueta libre; solo en gastos
 }
 
 export interface Note {

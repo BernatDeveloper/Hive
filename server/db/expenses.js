@@ -61,9 +61,9 @@ function insertShares(expenseId, shares) {
 
 const insertExpense = () => db.prepare(`
   INSERT OR IGNORE INTO expense
-    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color, account_id)
+    (id, room, kind, description, amount_cents, paid_by, date, split_mode, created_at, updated_at, last_editor_name, last_editor_color, account_id, tag)
   VALUES
-    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color, @account_id)
+    (@id, @room, @kind, @description, @amount_cents, @paid_by, @date, @split_mode, @created_at, @updated_at, @last_editor_name, @last_editor_color, @account_id, @tag)
 `)
 
 export function createExpense(room, fields, editorName, editorColor) {
@@ -87,7 +87,7 @@ export function updateExpense(current, fields, editorName, editorColor) {
   db.transaction(() => {
     db.prepare(`
       UPDATE expense SET kind = @kind, description = @description, amount_cents = @amount_cents, paid_by = @paid_by,
-        date = @date, split_mode = @split_mode, updated_at = @updated_at,
+        date = @date, split_mode = @split_mode, tag = @tag, updated_at = @updated_at,
         last_editor_name = @last_editor_name, last_editor_color = @last_editor_color
       WHERE id = @id AND room = @room
     `).run({
