@@ -21,6 +21,7 @@ export function cleanInactiveRooms() {
       AND COALESCE((SELECT MAX(updated_at) FROM note      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM bookmark  WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense   WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
+      AND COALESCE((SELECT MAX(updated_at) FROM expense_recurrence WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND r.created_at                                                               < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
   `).all().map(r => r.name)
 

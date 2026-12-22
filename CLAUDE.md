@@ -188,7 +188,8 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - Interfaz de cuentas: Gastos abre con la lista (`AccountList`: total, participantes, saldada o pendiente; cerradas aparte); `AccountModal` crea y edita (nombre, participantes, añadir persona, cerrar, eliminar; requiere conexión). Dentro de una cuenta van Gastos y Saldos, filtrados por `account_id`, que el cliente manda también al editar. Con un servidor sin cuentas (`access-granted` sin `expenseAccounts`) se ve como una sola lista. Al crear una cuenta salen ya marcados, además de las personas activas, los miembros de la sala (`roomCandidates`: por nombre, sin repetidos ni "Invitado"); se guardan como persona solo si quedan marcados. Al editar no se proponen
 - Resumen (solo cliente, `Summary.tsx` + `summary.ts`): pestaña dentro de cada cuenta y en la lista de cuentas (suma de todas, cerradas incluidas). Por mes o año: total, diferencia con el periodo anterior, barra por mes (tocarla abre ese mes) y, por persona, pagado y lo que le toca. Los pagos para saldar no cuentan
 - Etiquetas: `expense.tag`, una libre y opcional por gasto (así el desglose suma el total), ≤30, en minúsculas y sin `#` (`parseTag`). En `create/update-expense`, `tag` ausente conserva la que había (clientes anteriores) y `''`/`null` la quita. El campo se esconde tras "+ Etiqueta" mientras la sala no tenga ninguna; se sugieren las ya usadas y el Resumen las desglosa
-- Los gastos cuentan como actividad en la limpieza de salas. Interfaz en `features/expenses/`
+- Gastos que se repiten: `expense_recurrence` (plantilla: cuenta, importe, pagador, `shares` en JSON, etiqueta, `frequency` `monthly`|`yearly`, `start_date`, `next_date`, `paused`) y `expense.recurrence_id`. `services/recurringExpenses.js` crea cada gasto al llegar su día (zona de la sala), al arrancar y cada hora (y al instante al crear o editar); avanza `next_date` en la misma transacción, así que no duplica y un gasto borrado no vuelve. Conserva el día de `start_date` (31 → último día en meses cortos). Cuenta cerrada o persona archivada o fuera de la cuenta: `paused`; al reanudar no se recupera lo saltado. Al crear, una fecha atrasada (máx. 1 año) genera los que ya tocaban. Editar o borrar no toca lo creado; borrar una cuenta se lleva sus repeticiones (deshacer las devuelve)
+- Los gastos cuentan como actividad en la limpieza de salas; los generados sin tocar, no (llevan como `updated_at` el de su repetición, que solo cambia con ediciones de una persona). Interfaz en `features/expenses/` (`RecurrenceList`; `ExpenseModal` edita también la repetición)
 
 ## Eventos Socket.io
 
@@ -227,6 +228,8 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `create-expense` | `{ room, expense: { kind?, description, amount_cents, paid_by, date, split_mode, participants \| shares, tag? }, editor_name?, editor_color? }` | `expense-created` + **ack** `{ status: 'ok', expense }`. Con `equal` llegan `participants` y las partes las calcula el servidor; con `exact`, `shares` (`{ person_id, share_cents }`) que sumen el importe. Datos no válidos → ack `{ status: 'invalid', message }` (sin ack: `expense-error`) |
 | `update-expense` | `{ room, expense: { id, updated_at, …mismos campos }, editor_name?, editor_color? }` | `expense-updated` + **ack** `ok` / `conflict` (con el `expense` actual) / `not-found` / `invalid` |
 | `delete-expense` | `{ room, id }` | `expense-deleted` (`id`) + ack `{ undoToken, label }` |
+| `update-expense-recurrence` | `{ room, recurrence: { id, updated_at?, …campos del gasto, frequency?, next_date?, paused? } }` | `expense-recurrence-updated` + **ack** `ok` / `conflict` / `not-found` / `invalid`. Se crean con `create-expense` + `expense.repeat` (`monthly`\|`yearly`), que difunde además `expense-recurrence-created`. Solo se cambia lo que venga; `{ id, paused: true }` no valida la plantilla |
+| `delete-expense-recurrence` | `{ room, id }` | `expense-recurrence-deleted` (`id`) + ack `{ undoToken, label }` |
 | `create-expense-account` | `{ room, name, person_ids }` | `expense-account-created` + **ack** `{ status: 'ok', account }`. Nombre ≤60; al menos una persona no archivada |
 | `update-expense-account` | `{ room, id, name?, closed?, person_ids? }` | `expense-account-updated` + **ack** `ok` / `not-found` / `invalid` |
 | `delete-expense-account` | `{ room, id }` | `expense-account-deleted` (`id`; el cliente quita también sus gastos) + ack `{ undoToken, label }`. Deshacer re-emite la cuenta y sus gastos |
@@ -259,6 +262,7 @@ socket (`sockets/presence.js`).
   expenses: Expense[]
   expensePeople: ExpensePerson[]
   expenseAccounts: ExpenseAccount[]   // { id, room, name, closed, person_ids, created_at }
+  expenseRecurrences: ExpenseRecurrence[]
   session_token?: string   // solo al entrar con contraseña
 }
 ```
@@ -648,6 +652,7 @@ db/
 auth/
   password.js         hashPassword / verifyPassword (scrypt)
 services/
+  recurringExpenses.js  crea los gastos que se repiten al llegar su día (al arrancar y cada hora)
   recurrence.js       generateRecurrenceInstances (+ helpers de fecha) — puro, sin DB
   recurrence.test.js  unit: todas las reglas/horizontes, propagación, spans, hora
   reminders.js        effectiveStart (zone-aware, ver "Zona horaria de sala"), sendPushToRoom, scheduler de recordatorios (setInterval 60s)
@@ -705,7 +710,7 @@ test/
 - **Tests del cliente** (Vitest): `cd client && pnpm test`. Cubren solo lógica
   pura (sin componentes): `dateUtils.test.ts`, `ics.test.ts`,
   `password-strength.test.ts`, `color.test.ts`, `relativeTime.test.ts`,
-  `checklist.test.ts`, `search.test.ts`, `bookmarkUtils.test.ts`, `money.test.ts`, `balances.test.ts`, `accounts.test.ts`, `summary.test.ts`, `session.test.ts`, `shareTarget.test.ts`, `listActivity.test.ts`, `inviteLink.test.ts`, `qrPath.test.ts`.
+  `checklist.test.ts`, `search.test.ts`, `bookmarkUtils.test.ts`, `money.test.ts`, `balances.test.ts`, `accounts.test.ts`, `summary.test.ts`, `recurrence.test.ts`, `session.test.ts`, `shareTarget.test.ts`, `listActivity.test.ts`, `inviteLink.test.ts`, `qrPath.test.ts`.
   `vite.config.ts` declara `test.environment: 'node'` (no hace falta DOM para
   estos) — la excepción es `identity.test.ts`, que necesita `localStorage`
   real y por eso fija `// @vitest-environment jsdom` en su propia cabecera.

@@ -200,7 +200,31 @@ export function createSchema() {
       last_editor_name  TEXT,
       last_editor_color TEXT,
       account_id        TEXT REFERENCES expense_account(id) ON DELETE CASCADE,
-      tag               TEXT
+      tag               TEXT,
+      recurrence_id     TEXT
+    )
+  `)
+
+  // Gastos que se repiten (db/recurrences.js). Las partes van en JSON: son una
+  // plantilla, no cuentan en los saldos. `start_date` fija el día del mes;
+  // `next_date` es el próximo que toca crear.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense_recurrence (
+      id                TEXT PRIMARY KEY,
+      room              TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      account_id        TEXT NOT NULL REFERENCES expense_account(id) ON DELETE CASCADE,
+      description       TEXT NOT NULL,
+      amount_cents      INTEGER NOT NULL CHECK (amount_cents > 0),
+      paid_by           TEXT NOT NULL REFERENCES expense_person(id),
+      split_mode        TEXT NOT NULL CHECK (split_mode IN ('equal', 'exact')),
+      shares            TEXT NOT NULL,
+      tag               TEXT,
+      frequency         TEXT NOT NULL CHECK (frequency IN ('monthly', 'yearly')),
+      start_date        TEXT NOT NULL,
+      next_date         TEXT NOT NULL,
+      paused            INTEGER NOT NULL DEFAULT 0,
+      created_at        TEXT NOT NULL,
+      updated_at        TEXT NOT NULL
     )
   `)
 
@@ -238,6 +262,7 @@ export function createSchema() {
     CREATE INDEX IF NOT EXISTS idx_expense_room        ON expense(room);
     CREATE INDEX IF NOT EXISTS idx_expense_person_room ON expense_person(room);
     CREATE INDEX IF NOT EXISTS idx_expense_account_room ON expense_account(room);
+    CREATE INDEX IF NOT EXISTS idx_expense_recurrence_room ON expense_recurrence(room);
     CREATE INDEX IF NOT EXISTS idx_push_sub_room      ON push_subscription(room);
   `)
 }

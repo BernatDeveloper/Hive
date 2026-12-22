@@ -9,6 +9,7 @@ import { registerSocketHandlers } from './sockets/index.js'
 import { startCleanupScheduler } from './services/cleanup.js'
 import { startReminderScheduler } from './services/reminders.js'
 import { startBackupScheduler } from './services/backup.js'
+import { startRecurringScheduler } from './services/recurringExpenses.js'
 import { logger } from './lib/logger.js'
 
 process.on('uncaughtException', (err) => logger.error('uncaughtException', err))
@@ -25,6 +26,7 @@ registerSocketHandlers(io)
 startCleanupScheduler()
 startReminderScheduler()
 startBackupScheduler()
+startRecurringScheduler(io)
 
 httpServer.listen(config.port, '0.0.0.0', () => {
   logger.info(`Server running on port ${config.port}`)
