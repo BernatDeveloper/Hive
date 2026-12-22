@@ -42,7 +42,8 @@ function parseExpense(room, input, current) {
   if (description.length > MAX.expenseDescription) return { error: 'La descripción es demasiado larga' }
   if (kind === 'expense' && !description) return { error: 'Escribe una descripción' }
 
-  const allowed = new Set(getExpensePeople(room).filter(p => !p.archived).map(p => p.id))
+  // Un pago salda una deuda: también vale para quien se archivó debiendo.
+  const allowed = new Set(getExpensePeople(room).filter(p => kind === 'payment' || !p.archived).map(p => p.id))
   if (current) for (const id of [current.paid_by, ...current.shares.map(s => s.person_id)]) allowed.add(id)
   if (!allowed.has(paid_by)) return { error: 'Quien paga no está en la lista de la sala' }
 

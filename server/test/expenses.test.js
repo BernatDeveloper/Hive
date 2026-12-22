@@ -133,6 +133,16 @@ test('una persona archivada sigue en sus gastos, pero no entra en nuevos', async
   assert.equal(edited.status, 'ok')
 })
 
+test('se puede saldar con una persona archivada', async () => {
+  const { s, name, ids } = await setup()
+  await emitAck(s, 'update-expense-person', { room: name, id: ids[1], archived: true })
+  const ack = await create(s, name, {
+    kind: 'payment', amount_cents: 500, paid_by: ids[1], date: '2026-12-22',
+    split_mode: 'exact', shares: [{ person_id: ids[0], share_cents: 500 }],
+  })
+  assert.equal(ack.status, 'ok')
+})
+
 test('nombres repetidos en la sala se rechazan', async () => {
   const { s, name } = await setup()
   assert.equal((await emitAck(s, 'create-expense-person', { room: name, name: ' ana ' })).status, 'invalid')
