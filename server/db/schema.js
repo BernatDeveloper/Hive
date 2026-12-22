@@ -14,6 +14,18 @@ export function createSchema() {
     )
   `)
 
+  // Sesiones por dispositivo (db/sessions.js). Solo el hash del token.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS room_session (
+      token_hash TEXT PRIMARY KEY,
+      room TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      device_id TEXT,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT NOT NULL
+    )
+  `)
+  db.exec('CREATE INDEX IF NOT EXISTS idx_room_session_device ON room_session (room, device_id)')
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS room_style (
       room TEXT PRIMARY KEY REFERENCES room(name) ON DELETE CASCADE,

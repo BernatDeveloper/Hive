@@ -17,6 +17,7 @@ interface AccessGranted {
   listItems: ListItem[]
   notes: Note[]
   bookmarks: Bookmark[]
+  session_token?: string
 }
 
 export default function App() {
@@ -84,7 +85,7 @@ export default function App() {
     const cancel = awaitAuthResponse({
       'access-granted': (payload) => {
         const p = payload as AccessGranted
-        rememberRoom(storedRoom.name, storedRoom.password)
+        rememberRoom(storedRoom, p.session_token)
         setRoom(p.room)
         setInitialEvents(p.events)
         setInitialLists(p.lists)
@@ -104,7 +105,7 @@ export default function App() {
       // muestra la pantalla de entrada normal (el usuario puede reintentar).
       setCheckingStoredRoom(false)
     })
-    socket.emit('join-room', buildJoinPayload(storedRoom.name, storedRoom.password))
+    socket.emit('join-room', buildJoinPayload(storedRoom))
     return cancel
   }, [storedRoom])
 

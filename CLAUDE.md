@@ -73,6 +73,16 @@ nueva ya nace con la columna desde `createSchema()` así que no hace nada.
 | created_at | TEXT | ISO datetime |
 | timezone | TEXT | zona IANA (`Intl.supportedValuesOf('timeZone')`); default `'Europe/Madrid'`. Gobierna cuándo disparan los recordatorios push — el display del calendario no cambia |
 
+### Tabla `room_session`
+| column | type | notes |
+|--------|------|-------|
+| token_hash | TEXT PK | SHA-256 del token; el token en claro solo lo tiene el navegador |
+| room | TEXT FK→room.name | ON DELETE CASCADE |
+| device_id | TEXT | nullable; una entrada con contraseña desde el mismo dispositivo sustituye la anterior |
+| created_at / last_used_at | TEXT | ISO |
+
+- Sesiones por dispositivo (`db/sessions.js`), para no guardar la contraseña en el navegador. **Sin caducidad a propósito** (no hay recuperación de contraseña): duran hasta "Salir de la sala" o hasta que se borra la sala. Cuando exista el cambio de contraseña deberá borrarlas (plan en el proyecto: `claude/PLAN-CONTRASENA.md`)
+
 ### Tabla `room_style`
 | column | type | notes |
 |--------|------|-------|
@@ -174,8 +184,8 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | Client emits | Payload | Server responds |
 |--------------|---------|-----------------|
 | `create-room` | `{ name, password, timezone? }` | `room-created` / `room-error`. `timezone` = `Intl.DateTimeFormat().resolvedOptions().timeZone` del creador; si falta o es inválida, `'Europe/Madrid'` |
-| `join-room` | `{ name, password, editor_name?, editor_color?, device_id? }` | `access-granted` / `access-denied`. `editor_name`/`editor_color` = identidad de dispositivo (Fase 9), usada para la presencia de este socket en la sala; ausente o inválida → `'Invitado'` / un hex por defecto. `device_id` (formato `[A-Za-z0-9_-]{8,64}`) lo da de alta/actualiza en `room_member`. El cliente siempre arma este payload con `buildJoinPayload` (`socket/client.ts`) |
-| `leave-room` | `{ name }` | ack sin datos. Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
+| `join-room` | `{ name, password, ... }` o `{ name, token, ... }`, más `editor_name?`, `editor_color?`, `device_id?` | `access-granted` / `access-denied`. Entrando **con contraseña**, `access-granted` incluye `session_token` (dos joins seguidos del mismo socket devuelven el mismo); con `token` no hay scrypt ni token nuevo, y un token no válido se rechaza con `{ reason: 'credentials' }`. `editor_name`/`editor_color` = identidad de dispositivo (Fase 9), usada para la presencia de este socket en la sala; ausente o inválida → `'Invitado'` / un hex por defecto. `device_id` (formato `[A-Za-z0-9_-]{8,64}`) lo da de alta/actualiza en `room_member`. El cliente siempre arma este payload con `buildJoinPayload` (`socket/client.ts`) |
+| `leave-room` | `{ name, token? }` | ack sin datos. Borra la sesión de ese `token` (aunque el socket no haya entrado: quien salió sin conexión lo envía al volver). Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
 | `update-room-style` | `{ name, styles }` | `style-updated` (room broadcast) |
 | `update-room-timezone` | `{ name, timezone }` | `room-timezone-updated` (`{ name, timezone }`, room broadcast). Evento propio, no mezclado con `update-room-style` |
 | `create-event` | `{ room, event }` | `event-created` si es evento único; `events-created` (array) si `event.recurrence_rule` genera una serie. `event.editor_name`/`event.editor_color` (opcionales) se guardan como `last_editor_name`/`last_editor_color` |
@@ -219,6 +229,7 @@ socket (`sockets/presence.js`).
   listItems: ListItem[],
   notes: Note[],
   bookmarks: Bookmark[]
+  session_token?: string   // solo al entrar con contraseña
 }
 ```
 
@@ -363,7 +374,7 @@ No existe `room_style.event_colors` (eliminado): no hay nada que gestionar en Aj
 3. Crear: nombre + contraseña (mín. 8, con indicador de fortaleza) + confirmación → `create-room` → auto-join → Dashboard
 4. Unirse: nombre + contraseña → `join-room` → Dashboard
    - Si el servidor no responde en 8s (o `connect_error`), el formulario muestra "No se puede conectar con el servidor…" y reactiva el botón (`awaitAuthResponse` en `socket/authFlow.ts`)
-   - Al entrar con éxito (crear o unirse) la sala queda recordada en `localStorage` (`rememberRoom`, `socket/client.ts`) — una recarga de página no vuelve a pedir nombre/contraseña: `App.tsx` reintenta `join-room` solo al montar (pantalla "Entrando a tu sala…") y aterriza directo en el Dashboard si sigue siendo válida; si el servidor la rechaza (`access-denied`) se muestra la pantalla de inicio con el motivo, y solo se olvida si el rechazo es por credenciales. "Salir de la sala" (Ajustes) llama a `leaveRoom()`: emite `leave-room` y borra esa entrada
+   - Al entrar con éxito (crear o unirse) la sala queda recordada en `localStorage` (`rememberRoom`, `socket/client.ts`) como `{ name, token }`, **sin la contraseña** (`socket/session.ts`: un dato antiguo `{ name, password }` se usa una vez y se cambia por el token; contra un servidor que aún no da tokens se conserva la contraseña) — una recarga de página no vuelve a pedir nombre/contraseña: `App.tsx` reintenta `join-room` solo al montar (pantalla "Entrando a tu sala…") y aterriza directo en el Dashboard si sigue siendo válida; si el servidor la rechaza (`access-denied`) se muestra la pantalla de inicio con el motivo, y solo se olvida si el rechazo es por credenciales. "Salir de la sala" (Ajustes) llama a `leaveRoom()`: emite `leave-room` y borra esa entrada
 5. Dashboard: grid de módulos (Calendario, Listas, Notas y Marcadores, todos activos) más una tarjeta **Gastos** desactivada ("Próximamente": borde discontinuo, atenuada, no es un botón — `UPCOMING` en `ModuleGrid.tsx`; solo la tarjeta, el módulo no existe aún)
 6. Click en módulo → abre el módulo (← Dashboard para volver; en móvil, el header muestra un menú hamburguesa con Ajustes/Salir)
 7. Ajustes ⚙ → modal de colores por sala con presets claro/oscuro, **zona horaria de la sala** (gobierna los recordatorios, no el display), **tu identidad** (nombre/color de dispositivo, global o solo para esta sala) y, al final, **exportar calendario (.ics)**, "Restablecer colores" y "Salir de la sala". Los colores de evento no se configuran aquí — son una paleta fija (ver "Colores de evento")
@@ -511,6 +522,7 @@ features/
 socket/
   client.ts             el io() singleton (reconnection explícita, timeout 8s) + rememberRoom/forgetRoom (en memoria + persistidas en `localStorage`, ver getStoredRoom) + buildJoinPayload (payload único de join-room: credenciales + editor_name/editor_color + device_id, identidad leída fresca en cada llamada) + re-join al reconectar con ese mismo payload
   queue.ts              cola de escrituras offline: emitWrite / emitWriteAck encolan si no hay conexión y vacían en orden al recibir `access-granted`
+  session.ts            qué se recuerda de una sala (`{name, token}` o el formato antiguo con contraseña): parseRememberedRoom, toRemembered — puro + session.test.ts
   usePendingWrites.ts   hook → nº de escrituras encoladas
   SocketProvider.tsx    context: estado de conexión ('connecting'|'connected'|'disconnected'). El estado vive en un **store a nivel de módulo** (listeners registrados al importar el archivo, `useSyncExternalStore`), no en `useState`+`useEffect`: con el efecto, React se suscribe después de pintar y si el servidor conectaba en ese hueco el evento `connect` se perdía — el estado quedaba en 'connecting' y a los 3s `ConnectionBanner` mostraba "Sin conexión" estando conectado (reproducido en ~50% de cargas con servidor local; 0/8 tras el cambio)
   useConnection.ts      hook → estado de conexión
@@ -579,7 +591,7 @@ db/
   migrations.test.js  unit: crea a mano la tabla `note` con el esquema ANTERIOR (sin la columna nueva, simulando una hive.db real de antes de este cambio) y comprueba que runMigrations() la añade con un valor por defecto sano; idempotencia
   quotas.js           countInRoom / hasRoomFor (lista cerrada de tablas), countRooms, countItemsInList
   index.js            initDb() = createSchema + runMigrations; closeDb() = wal_checkpoint(TRUNCATE) + db.close(); barrel de las queries
-  rooms.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/updateRoomTimezone; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
+  rooms.js / sessions.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/getRoom/updateRoomTimezone; sessions.js: createSession/useSession/deleteSession; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
 auth/
   password.js         hashPassword / verifyPassword (scrypt)
 services/
@@ -617,6 +629,7 @@ test/
   hardening.test.js   mismo mensaje para sala inexistente y contraseña incorrecta, salas por IP y hora (nombre cogido no gasta), tope global, cuotas de notas/eventos (serie entera)/listas e ítems (clonación)/marcadores/push, create-event por minuto
   http-security.test.js  cabeceras, sin x-powered-by, 404 y errores en JSON sin traza, 413, 429 con Retry-After, origen ajeno sin cabeceras CORS
   handlers.test.js    integración socket: create/join-room, auth por sala, CRUD de eventos, serie, payload inválido, rate limit (también que falsear la primera entrada de X-Forwarded-For no lo salta)
+  sessions.test.js    tokens de sesión: entrar con token, solo el hash en DB, token ajeno o inventado, sustitución por dispositivo, doble join, leave-room, cascada
   notes.test.js       concurrencia optimista de notas: ok / conflict / dos editores / LWW sin updated_at / not-found
   series.test.js      alcances de edición/borrado de series: single / future / all + compat sin scope
   presence.test.js    presence con nombre/color al entrar y salir; identidad ausente/inválida cae a valores por defecto; update-identity refresca en vivo (uno mismo y el resto) y exige estar autenticado en la sala; miembros: el desconectado sigue en la lista con `last_seen_at`, varias pestañas del mismo dispositivo cuentan una vez, renombrarse no deja fantasma, sin device_id válido no se persiste, orden de `buildPeople`
@@ -636,7 +649,7 @@ test/
 - **Tests del cliente** (Vitest): `cd client && pnpm test`. Cubren solo lógica
   pura (sin componentes): `dateUtils.test.ts`, `ics.test.ts`,
   `password-strength.test.ts`, `color.test.ts`, `relativeTime.test.ts`,
-  `checklist.test.ts`, `search.test.ts`, `bookmarkUtils.test.ts`, `shareTarget.test.ts`, `listActivity.test.ts`, `inviteLink.test.ts`, `qrPath.test.ts`.
+  `checklist.test.ts`, `search.test.ts`, `bookmarkUtils.test.ts`, `session.test.ts`, `shareTarget.test.ts`, `listActivity.test.ts`, `inviteLink.test.ts`, `qrPath.test.ts`.
   `vite.config.ts` declara `test.environment: 'node'` (no hace falta DOM para
   estos) — la excepción es `identity.test.ts`, que necesita `localStorage`
   real y por eso fija `// @vitest-environment jsdom` en su propia cabecera.

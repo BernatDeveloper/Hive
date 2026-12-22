@@ -44,18 +44,25 @@ export async function verifyRoomAccess(name, password) {
   if (!(await verifyPassword(password, room.password_hash))) {
     return { ok: false, error: BAD_CREDENTIALS }
   }
-  const styles = db.prepare('SELECT * FROM room_style WHERE room = ?').get(name)
+  return { ok: true, room: toPublicRoom(room) }
+}
+
+// La sala tal como la recibe el cliente (sin el hash). null si no existe.
+export function getRoom(name) {
+  const room = db.prepare('SELECT * FROM room WHERE name = ?').get(name)
+  return room ? toPublicRoom(room) : null
+}
+
+function toPublicRoom(room) {
+  const styles = db.prepare('SELECT * FROM room_style WHERE room = ?').get(room.name)
   return {
-    ok: true,
-    room: {
-      name: room.name,
-      created_at: room.created_at,
-      timezone: room.timezone,
-      primary_color: styles?.primary_color ?? null,
-      background_color: styles?.background_color ?? null,
-      text_color: styles?.text_color ?? null,
-      sidebar_color: styles?.sidebar_color ?? null,
-    }
+    name: room.name,
+    created_at: room.created_at,
+    timezone: room.timezone,
+    primary_color: styles?.primary_color ?? null,
+    background_color: styles?.background_color ?? null,
+    text_color: styles?.text_color ?? null,
+    sidebar_color: styles?.sidebar_color ?? null,
   }
 }
 

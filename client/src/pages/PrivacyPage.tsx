@@ -4,7 +4,7 @@ import HiveLogo from '../shared/HiveLogo'
 
 // Fecha de la última revisión del texto: cámbiala cada vez que cambie lo que
 // la app recoge o cómo lo trata (y revisa que sigue siendo cierto — ver CLAUDE.md).
-const LAST_UPDATED = '4 de octubre de 2026'
+const LAST_UPDATED = '22 de diciembre de 2026'
 
 // Correo de contacto para asuntos de privacidad. Por defecto el del
 // responsable del servicio; otra instalación puede cambiarlo al construir el
@@ -58,6 +58,11 @@ export default function PrivacyPage() {
             Cualquiera puede escribir el nombre que quiera: no es una identidad verificada.
           </li>
           <li>
+            <strong>La sesión de cada dispositivo:</strong> al entrar, el servidor crea una clave aleatoria y guarda
+            solo su huella (no la clave), con la fecha de creación y de último uso. Se borra al salir de la sala o
+            cuando se elimina la sala.
+          </li>
+          <li>
             <strong>Un identificador de dispositivo:</strong> un código aleatorio que genera tu navegador. Sirve para
             recordar qué dispositivos han entrado en la sala (la lista de miembros y «visto por última vez») y no
             contar dos veces a la misma persona si abre varias pestañas.
@@ -87,9 +92,10 @@ export default function PrivacyPage() {
           <li><code>identity</code> e <code>identity:&lt;sala&gt;</code>: tu nombre y color.</li>
           <li><code>deviceId</code>: el identificador de dispositivo.</li>
           <li>
-            <code>rememberedRoom</code>: el nombre y la <strong>contraseña de la sala</strong>, para no tener que
-            escribirlos al recargar. Se guardan en claro en tu navegador, así que{' '}
-            <strong>pulsa «Salir de la sala» en los dispositivos compartidos o ajenos</strong>: borra esos datos.
+            <code>rememberedRoom</code>: el nombre de la sala y una <strong>clave de sesión</strong> de este
+            dispositivo, para no tener que volver a entrar al recargar. La contraseña no se guarda. La sesión no
+            caduca, así que <strong>pulsa «Salir de la sala» en los dispositivos compartidos o ajenos</strong>: la
+            anula y borra esos datos.
           </li>
           <li><code>bookmarksView</code>: si prefieres ver los marcadores como tarjetas o como lista.</li>
         </ul>
