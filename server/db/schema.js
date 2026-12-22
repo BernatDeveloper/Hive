@@ -143,10 +143,11 @@ export function createSchema() {
     CREATE TABLE IF NOT EXISTS push_subscription (
       id         TEXT PRIMARY KEY,
       room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
-      endpoint   TEXT UNIQUE NOT NULL,
+      endpoint   TEXT NOT NULL,
       p256dh     TEXT NOT NULL,
       auth       TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      UNIQUE (room, endpoint)
     )
   `)
 

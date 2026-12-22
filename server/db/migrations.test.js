@@ -101,3 +101,29 @@ test('runMigrations añade la atribución de última modificación a una tabla l
   assert.equal(row.last_editor_name, null)
   assert.equal(row.edited_at, null)
 })
+
+test('runMigrations permite avisos de varias salas sin perder las suscripciones que había', () => {
+  db.exec(`
+    CREATE TABLE room (name TEXT PRIMARY KEY);
+    CREATE TABLE push_subscription (
+      id         TEXT PRIMARY KEY,
+      room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      endpoint   TEXT UNIQUE NOT NULL,
+      p256dh     TEXT NOT NULL,
+      auth       TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    INSERT INTO room VALUES ('a'), ('b');
+    INSERT INTO push_subscription VALUES ('1', 'a', 'https://push/x', 'k', 's', 'now');
+  `)
+
+  runMigrations()
+  runMigrations() // idempotente
+
+  const insert = db.prepare('INSERT INTO push_subscription VALUES (?, ?, ?, ?, ?, ?)')
+  insert.run('2', 'b', 'https://push/x', 'k', 's', 'now')
+  assert.throws(() => insert.run('3', 'a', 'https://push/x', 'k', 's', 'now'), /UNIQUE/)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM push_subscription').get().n, 2)
+  db.prepare('DELETE FROM room WHERE name = ?').run('b')
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM push_subscription').get().n, 1)
+})

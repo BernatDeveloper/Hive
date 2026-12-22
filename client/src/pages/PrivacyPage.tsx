@@ -69,7 +69,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Avisos (opcional):</strong> si activas las notificaciones, se guarda la suscripción de aviso de
-            tu navegador para enviarte los recordatorios de los eventos. Puedes desactivarlas cuando quieras.
+            tu navegador para enviarte los recordatorios de los eventos de cada sala en la que los actives. Puedes desactivarlas
+            cuando quieras, y al salir de una sala se borran las suyas.
           </li>
           <li>
             <strong>Datos técnicos:</strong> tu dirección IP se usa para limitar abusos (demasiados intentos de acceso

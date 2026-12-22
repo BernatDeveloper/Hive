@@ -186,7 +186,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `create-room` | `{ name, password, timezone? }` | `room-created` / `room-error`. `timezone` = `Intl.DateTimeFormat().resolvedOptions().timeZone` del creador; si falta o es inválida, `'Europe/Madrid'` |
 | `join-room` | `{ name, password, ... }` o `{ name, token, ... }`, más `editor_name?`, `editor_color?`, `device_id?` | `access-granted` / `access-denied`. Entrando **con contraseña**, `access-granted` incluye `session_token` (dos joins seguidos del mismo socket devuelven el mismo); con `token` no hay scrypt ni token nuevo, y un token no válido se rechaza con `{ reason: 'credentials' }`. `editor_name`/`editor_color` = identidad de dispositivo (Fase 9), usada para la presencia de este socket en la sala; ausente o inválida → `'Invitado'` / un hex por defecto. `device_id` (formato `[A-Za-z0-9_-]{8,64}`) lo da de alta/actualiza en `room_member`. El cliente siempre arma este payload con `buildJoinPayload` (`socket/client.ts`) |
 | `change-room-password` | `{ name, currentPassword, newPassword, device_id?, pushEndpoint? }` | **ack** `{ ok: true, session_token }` o `{ ok: false, error }` (mensaje en español). Exige haber entrado en la sala **y** la contraseña actual; nueva de ≥8 y distinta; cuenta en el límite de intentos de acceso. Borra todas las sesiones de la sala (quien la cambia recibe un token nuevo) y sus suscripciones push salvo la de `pushEndpoint` (la del dispositivo que hace el cambio) y expulsa a los demás sockets (`access-revoked` `{ name }`, sin difusiones ni escritura). Un `join-room` que verificaba la contraseña antigua mientras tanto se rechaza. Cliente: `ChangePasswordDialog` (Ajustes → "Cambiar contraseña"). Con `access-revoked`, `useRoomLost` retiene las escrituras 2 s y, si otra pestaña guardó un token nuevo, vuelve a entrar; si no, vacía la cola offline, olvida la sala y sale con el aviso |
-| `leave-room` | `{ name, token? }` | ack sin datos. Borra la sesión de ese `token` (aunque el socket no haya entrado: quien salió sin conexión lo envía al volver). Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
+| `leave-room` | `{ name, token?, pushEndpoint? }` | ack sin datos. Borra los avisos de esa sala para `pushEndpoint` (si está dentro o el token vale). Borra la sesión de ese `token` (aunque el socket no haya entrado: quien salió sin conexión lo envía al volver). Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
 | `update-room-style` | `{ name, styles }` | `style-updated` (room broadcast) |
 | `update-room-timezone` | `{ name, timezone }` | `room-timezone-updated` (`{ name, timezone }`, room broadcast). Evento propio, no mezclado con `update-room-style` |
 | `create-event` | `{ room, event }` | `event-created` si es evento único; `events-created` (array) si `event.recurrence_rule` genera una serie. `event.editor_name`/`event.editor_color` (opcionales) se guardan como `last_editor_name`/`last_editor_color` |
@@ -215,12 +215,15 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `get-presence` | `—` | `presence` (`{ people: { name, color, online, last_seen_at }[] }`) al emisor |
 | `update-identity` | `{ name, identity: { name, color } }` | `presence` (room broadcast, mismo formato que `get-presence`). Refresca en vivo el nombre/color de este socket en la sala (MEJORAS-3) y, si entró con `device_id`, su fila de `room_member` — no toca `last_editor_*` de eventos/notas (esos son históricos a propósito) |
 | `push-status` | `{ room, endpoint }` | **ack** `{ subscribed }`: si esta sala avisa a ese dispositivo (el interruptor de Ajustes lo consulta: la suscripción del navegador sola no lo dice) |
-| `subscribe-push` / `unsubscribe-push` | `{ room, subscription }` / `{ endpoint }` | `push-subscribed` / `push-unsubscribed` / `push-error` |
+| `subscribe-push` / `unsubscribe-push` | `{ room, subscription }` / `{ room?, endpoint }` (sin `room`, cliente antiguo: borra la de todas las salas) | `push-subscribed` / `push-unsubscribed` / `push-error` |
 | — | — | `rate-limited` (servidor → emisor, sin payload): se han descartado mensajes suyos por ir demasiado rápido (ver "Protección frente a abuso"); como mucho uno por segundo. Las cuotas y límites de acciones caras responden por el evento de error de su módulo (`event-error`, `list-error`, `note-error`, `bookmark-error`, `push-error`, `room-error`) con `{ message }` en español |
 
 Además, el servidor difunde `presence` (`{ people: { name, color, online, last_seen_at }[] }`
 — todos los miembros, conectados primero) a la sala al entrar/salir cualquier
 socket (`sockets/presence.js`).
+
+### Avisos push por sala
+`push_subscription` es única por `(room, endpoint)`: un navegador tiene una sola suscripción y puede recibir avisos de varias salas (la migración rehace la tabla antigua). El cliente no llama a `PushSubscription.unsubscribe()`; el cuerpo del aviso termina en el nombre de la sala.
 
 ### Payload `access-granted`
 ```typescript

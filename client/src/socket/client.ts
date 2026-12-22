@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client'
 import { getIdentity, getDeviceId } from '../features/identity/identity'
+import { getCurrentSubscription } from '../push'
 import { parseRememberedRoom, toRemembered, wasReplaced } from './session'
 import type { RememberedRoom } from './session'
 
@@ -47,8 +48,12 @@ function latestCredentials(name: string): RememberedRoom | null {
 // y lo envía al volver.
 export function leaveRoom(name: string) {
   const room = latestCredentials(name)
-  socket.emit('leave-room', { name, token: room && 'token' in room ? room.token : undefined })
+  const token = room && 'token' in room ? room.token : undefined
   forgetRoom()
+  // Con el endpoint, el servidor deja de avisar de esta sala a este dispositivo.
+  getCurrentSubscription()
+    .catch(() => null)
+    .then(sub => socket.emit('leave-room', { name, token, pushEndpoint: sub?.endpoint }))
 }
 
 // Reintenta entrar en la sala de esta sesión (ver useRoomLost).

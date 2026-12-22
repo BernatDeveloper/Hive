@@ -166,10 +166,8 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
     try {
       if (pushEnabled) {
         const sub = await getCurrentSubscription()
-        if (sub) {
-          await sub.unsubscribe()
-          socket.emit('unsubscribe-push', { endpoint: sub.endpoint })
-        }
+        // La suscripción del navegador se conserva: la comparten las demás salas.
+        if (sub) emitWrite('unsubscribe-push', { room: room.name, endpoint: sub.endpoint })
         setPushEnabled(false)
       } else {
         const sub = await subscribeToPush()
