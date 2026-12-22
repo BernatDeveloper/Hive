@@ -2,16 +2,10 @@ import type { ReactNode } from 'react'
 import './module-grid.css'
 import InstallButton from '../../shared/InstallButton'
 
-type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks'
+type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses'
 
 interface Module {
   id: ModuleId
-  icon: ReactNode
-  title: string
-  description: string
-}
-
-interface UpcomingModule {
   icon: ReactNode
   title: string
   description: string
@@ -62,12 +56,7 @@ const MODULES: Module[] = [
   { id: 'lists', icon: <IconCheckSquare />, title: 'Listas', description: 'To-do, compra, planificación…' },
   { id: 'notes', icon: <IconFileText />, title: 'Notas', description: 'Bloc compartido de notas' },
   { id: 'bookmarks', icon: <IconBookmark />, title: 'Marcadores', description: 'Tutoriales, productos, artículos…' },
-]
-
-// Módulos anunciados pero aún sin construir: se muestran como tarjeta
-// desactivada con la etiqueta "Próximamente" (no son botones, no navegan).
-const UPCOMING: UpcomingModule[] = [
-  { icon: <IconWallet />, title: 'Gastos', description: 'Control del dinero compartido' },
+  { id: 'expenses', icon: <IconWallet />, title: 'Gastos', description: 'Control del dinero compartido' },
 ]
 
 interface Props {
@@ -91,14 +80,6 @@ export default function ModuleGrid({ onSelect, notice }: Props) {
             <span className="module-title">{m.title}</span>
             <span className="module-desc">{m.description}</span>
           </button>
-        ))}
-        {UPCOMING.map(m => (
-          <div key={m.title} className="module-card module-card--upcoming" aria-disabled="true">
-            <span className="module-icon">{m.icon}</span>
-            <span className="module-title">{m.title}</span>
-            <span className="module-desc">{m.description}</span>
-            <span className="module-badge">Próximamente</span>
-          </div>
         ))}
       </div>
       <InstallButton className="dashboard-install" />

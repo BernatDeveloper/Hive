@@ -1,0 +1,48 @@
+/* <input type="date"/"month">: el icono nativo es un SVG fijo del navegador
+   que no se puede recolorear a un hex arbitrario (ni con --text ni con
+   ningún color de la sala). Se oculta sin quitarlo del DOM (sigue ahí,
+   clicable, solo invisible) y se fijan su tamaño/margen a los mismos valores
+   que el icono propio superpuesto (.date-field-icon, en DateField), para que
+   ambos coincidan exactamente y el click siga abriendo el selector nativo. */
+.date-field {
+  position: relative;
+}
+/* El valor real sigue en el <input> (sin él no hay selector ni se puede
+   escribir/navegar con teclado) pero se pinta transparente — el texto
+   visible es el span .date-field-value, ya formateado dd/mm/aaaa. */
+.date-field input[type="date"],
+.date-field input[type="month"] {
+  color: transparent;
+}
+.date-field input[type="date"]::-webkit-calendar-picker-indicator,
+.date-field input[type="month"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.date-field-value {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  transform: translateY(-50%);
+  color: var(--text);
+  font-size: 1rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.date-field-icon {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  pointer-events: none;
+}
