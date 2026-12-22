@@ -50,11 +50,11 @@ export default function PushPrompt({ room }: { room: string }) {
         </div>
       ) : (
         <div className="push-prompt-text">
-          <h3 id="push-prompt-title">¿Te recuerdo lo que viene?</h3>
-          <p>Solo cuando esté a punto de empezar un evento con recordatorio. Nada de publicidad ni mensajes de relleno.</p>
+          <h3 id="push-prompt-title">Activa los avisos</h3>
+          <p>Para enterarte de lo que viene, aunque tengas la app cerrada.</p>
           <div className="push-prompt-actions">
             <button type="button" className="btn-primary" onClick={accept} disabled={state === 'busy'}>
-              {state === 'busy' ? 'Activando…' : 'Sí, recuérdamelo'}
+              {state === 'busy' ? 'Activando…' : 'Activar'}
             </button>
             <button type="button" className="btn-ghost" onClick={dismiss} disabled={state === 'busy'}>Ahora no</button>
           </div>

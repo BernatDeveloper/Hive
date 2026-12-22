@@ -98,7 +98,7 @@ export default function PrivacyPage() {
             caduca, así que <strong>pulsa «Salir de la sala» en los dispositivos compartidos o ajenos</strong>: la
             anula y borra esos datos.
           </li>
-          <li><code>pushOffRooms</code> y <code>pushPromptDismissed</code>: en qué salas has apagado los avisos en este dispositivo, y si has respondido «Ahora no» cuando se te ofrecieron.</li>
+          <li><code>pushOffRooms</code> y <code>pushPromptDismissed</code>: en qué salas has apagado los avisos en este dispositivo, y cuándo respondiste «Ahora no» al ofrecértelos, para no volver a preguntar en una semana.</li>
           <li><code>bookmarksView</code>: si prefieres ver los marcadores como tarjetas o como lista.</li>
         </ul>
         <p>Puedes borrar todo esto en cualquier momento desde los ajustes de tu navegador («datos del sitio»).</p>

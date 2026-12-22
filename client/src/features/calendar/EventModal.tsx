@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import '../../shared/modal.css'
 import type { Event, RecurrenceRule, RecurrenceScope } from '../../types'
-import { RECURRENCE_LABELS, RECURRENCE_OPTIONS, REMINDER_OPTIONS } from './options'
+import { RECURRENCE_LABELS, RECURRENCE_OPTIONS, REMINDER_OPTIONS, DEFAULT_REMINDER } from './options'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import ColorPickerPopover from '../../shared/ColorPickerPopover'
 import type { ColorOption } from '../../shared/ColorPickerPopover'
@@ -107,7 +107,7 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   const [color, setColor] = useState<string | null>(event?.color ?? null)
   const [recurrence, setRecurrence] = useState<RecurrenceRule>('none')
   const [scope, setScope] = useState<RecurrenceScope>('all')
-  const [reminderOffset, setReminderOffset] = useState<number | null>(event?.reminder_offset ?? null)
+  const [reminderOffset, setReminderOffset] = useState<number | null>(event ? event.reminder_offset ?? null : DEFAULT_REMINDER)
 
   // Date state — shared by single and recurring modes
   const rawStart = event?.start ?? start ?? ''

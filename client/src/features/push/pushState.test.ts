@@ -39,9 +39,11 @@ describe('avisos por defecto', () => {
     localStorage.setItem('pushOffRooms', '{mal')
     expect(pushDefault('a', { ...base, permission: 'granted' })).toBe('enable')
   })
-  it('tras «Ahora no» no vuelve a preguntar en ninguna sala', () => {
-    dismissPushPrompt()
-    expect(pushDefault('b', base)).toBe('none')
+  it('tras «Ahora no» calla una semana en todas las salas y luego vuelve a preguntar', () => {
+    const day = 24 * 60 * 60 * 1000, now = 1_000 * day
+    dismissPushPrompt(now)
+    expect(pushDefault('b', base, now + 7 * day - 1)).toBe('none')
+    expect(pushDefault('b', base, now + 7 * day)).toBe('ask')
   })
   it('bloqueados o sin soporte, nada', () => {
     expect(pushDefault('a', { ...base, permission: 'denied' })).toBe('none')

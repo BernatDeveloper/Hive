@@ -277,10 +277,11 @@ respecto a las 09:00 de la sala) y datos antiguos sin zona. (Hasta diciembre de
 antes.)
 
 ### Envío de recordatorios
+- Los eventos nuevos llevan por defecto 30 min antes (`DEFAULT_REMINDER` en `options.ts`); "Sin recordatorio" es la última opción. Los ya creados y los importados no cambian
 - Pasada cada 20 s. `reminderState`: `due` desde `inicio - antelación` hasta 15 min después del inicio; más tarde se descarta. El texto dice lo que falta de verdad ("Empieza en 1 h 30 min · sala")
 - `deliver`: `urgency: 'high'` (sin ella Android lo aplaza en reposo), `TTL` hasta el fin de ese margen, 2 reintentos en fallos de red/429/5xx; 404/410 borra la suscripción. Cada recordatorio deja en el log cuántos envíos fueron bien
 - `test-push` `{ room, endpoint }` → ack `{ ok, error? }`: aviso de prueba solo a este dispositivo (5/min por socket). Botón "Enviar aviso de prueba" en Ajustes
-- **Activados por defecto** (`pushDefault` en `pushState.ts`): con el permiso ya concedido, cada sala se activa sola al entrar, salvo que se apagara en Ajustes (`localStorage['pushOffRooms']`); sin permiso, `PushPrompt` lo ofrece en la pantalla de módulos ("Ahora no" → `pushPromptDismissed`, vale para todas las salas). El permiso solo se pide tras un toque
+- **Activados por defecto** (`pushDefault` en `pushState.ts`): con el permiso ya concedido, cada sala se activa sola al entrar, salvo que se apagara en Ajustes (`localStorage['pushOffRooms']`); sin permiso, `PushPrompt` lo ofrece en la pantalla de módulos ("Ahora no" o cerrar el permiso → `pushPromptDismissed`, con la fecha: calla una semana en todas las salas). El permiso solo se pide tras un toque
 - Cliente (`features/push/`): `usePushSync` registra el dispositivo al entrar o reconectar si el permiso está concedido y la sala no está apagada. El interruptor solo se marca cuando `push-status` lo confirma
 - **iPhone/iPad:** Web Push solo existe en la app añadida a la pantalla de inicio (iOS 16.4+); desde Safari, Ajustes lo explica. La app instalada tiene almacenamiento propio: hay que entrar en la sala y activar los avisos dentro de ella
 

@@ -16,8 +16,10 @@ export function pushSupport({ hasApis, ios, standalone }: Environment): PushSupp
 // Los avisos van activados por defecto, así que solo se recuerda lo contrario:
 // las salas en las que se han apagado a propósito.
 const OFF = 'pushOffRooms'
-// «Ahora no» vale para todo el dispositivo: no se insiste sala por sala.
+// «Ahora no» vale para todo el dispositivo (no se insiste sala por sala) y se
+// vuelve a preguntar pasada una semana.
 const DISMISSED = 'pushPromptDismissed'
+const REMIND_AGAIN_MS = 7 * 24 * 60 * 60 * 1000
 
 function offRooms(): string[] {
   try {
@@ -40,8 +42,8 @@ export function setPushOff(room: string, off: boolean) {
   store(OFF, JSON.stringify(rooms))
 }
 
-export function dismissPushPrompt() {
-  store(DISMISSED, '1')
+export function dismissPushPrompt(now = Date.now()) {
+  store(DISMISSED, String(now))
 }
 
 // Qué hacer al entrar en una sala. Los avisos van activados por defecto, pero
@@ -49,8 +51,9 @@ export function dismissPushPrompt() {
 export function pushDefault(
   room: string,
   { support, permission }: { support: PushSupport; permission: NotificationPermission },
+  now = Date.now(),
 ): 'enable' | 'ask' | 'none' {
   if (support !== 'ok' || permission === 'denied' || offRooms().includes(room)) return 'none'
   if (permission === 'granted') return 'enable'
-  return localStorage.getItem(DISMISSED) ? 'none' : 'ask'
+  return now - Number(localStorage.getItem(DISMISSED) ?? 0) < REMIND_AGAIN_MS ? 'none' : 'ask'
 }
