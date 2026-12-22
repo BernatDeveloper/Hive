@@ -69,3 +69,15 @@ describe('eventsToICS', () => {
     expect(ics.endsWith('\r\n')).toBe(true)
   })
 })
+
+describe('series sin regla simple (importadas)', () => {
+  test('exporta cada fecha, no solo la primera', () => {
+    const base = { room: 'r', title: 'Clase', description: '', color: null, recurrence_rule: null, recurrence_id: 's1', reminder_offset: null, reminder_sent: 0 as const, updated_at: '', last_editor_name: null, last_editor_color: null }
+    const ics = eventsToICS([
+      { ...base, id: 'a', start: '2027-01-04', end: '2027-01-05' },
+      { ...base, id: 'b', start: '2027-01-20', end: '2027-01-21' },
+    ], 'x')
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2)
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270120')
+  })
+})

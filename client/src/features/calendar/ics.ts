@@ -52,7 +52,8 @@ export function eventsToICS(events: Event[], calName: string): string {
   // Agrupa por recurrence_id; los eventos sueltos van cada uno en su grupo.
   const groups = new Map<string, Event[]>()
   for (const ev of events) {
-    const key = ev.recurrence_id ?? `one:${ev.id}`
+    // Una serie sin regla (importada) no se puede resumir en un RRULE: cada fecha va suelta.
+    const key = ev.recurrence_id && ev.recurrence_rule ? ev.recurrence_id : `one:${ev.id}`
     const group = groups.get(key)
     if (group) group.push(ev)
     else groups.set(key, [ev])

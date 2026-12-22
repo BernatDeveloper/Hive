@@ -55,6 +55,16 @@ export function createSchema() {
     )
   `)
 
+  // Procedencia de los eventos importados de un .ics (db/imports.js).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS event_import (
+      event_id  TEXT PRIMARY KEY REFERENCES event(id) ON DELETE CASCADE,
+      room      TEXT NOT NULL,
+      source    TEXT NOT NULL,
+      import_id TEXT NOT NULL
+    )
+  `)
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS list (
       id TEXT PRIMARY KEY,
@@ -154,6 +164,8 @@ export function createSchema() {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_event_reminder     ON event(reminder_sent, start);
     CREATE INDEX IF NOT EXISTS idx_event_room         ON event(room);
+    CREATE INDEX IF NOT EXISTS idx_event_import_src   ON event_import(room, source);
+    CREATE INDEX IF NOT EXISTS idx_event_import_batch ON event_import(room, import_id);
     CREATE INDEX IF NOT EXISTS idx_list_room          ON list(room);
     CREATE INDEX IF NOT EXISTS idx_list_item_room     ON list_item(room);
     CREATE INDEX IF NOT EXISTS idx_list_item_list     ON list_item(list_id);

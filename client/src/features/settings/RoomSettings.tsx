@@ -19,6 +19,7 @@ import DiscardDialog from '../../shared/DiscardDialog'
 import { useDiscardGuard } from '../../shared/useDiscardGuard'
 import { hasChanges } from '../../shared/hasChanges'
 import ChangePasswordDialog from './ChangePasswordDialog'
+import ImportCalendarDialog from '../calendar/ImportCalendarDialog'
 
 const IDENTITY_COLOR_OPTIONS: ColorOption[] = IDENTITY_COLORS.map(c => ({ value: c, name: IDENTITY_COLOR_NAMES[c] ?? c }))
 
@@ -42,6 +43,14 @@ const IconLogOut = () => (
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
     <polyline points="16 17 21 12 16 7"/>
     <line x1="21" y1="12" x2="9" y2="12"/>
+  </svg>
+)
+
+const IconUpload = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="17 8 12 3 7 8"/>
+    <line x1="12" y1="3" x2="12" y2="15"/>
   </svg>
 )
 
@@ -168,6 +177,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
   }, [room.name])
 
   const [changingPassword, setChangingPassword] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   async function togglePush() {
     setPushLoading(true)
@@ -361,6 +371,10 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
               <span>Exportar calendario (.ics)</span>
               <IconDownload />
             </button>
+            <button type="button" className="settings-row" onClick={() => setImporting(true)}>
+              <span>Importar calendario (.ics)</span>
+              <IconUpload />
+            </button>
             <button type="button" className="settings-row" onClick={() => setChangingPassword(true)}>
               <span>Cambiar contraseña</span>
               <IconKey />
@@ -389,6 +403,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
           </div>
         </div>
       </div>
+      {importing && <ImportCalendarDialog roomName={room.name} onClose={() => setImporting(false)} />}
       {changingPassword && <ChangePasswordDialog roomName={room.name} onClose={() => setChangingPassword(false)} />}
       {guard.confirming && <DiscardDialog onKeepEditing={guard.keepEditing} onDiscard={guard.discard} />}
     </>
