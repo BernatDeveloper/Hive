@@ -85,7 +85,7 @@ test('los demás conectados reciben access-revoked y dejan de leer y escribir', 
 test('se borran los avisos push de la sala, no los de otras', async () => {
   const ana = await room('p-push')
   await room('p-push-other')
-  const sub = id => ({ endpoint: `https://push.example/${id}`, keys: { p256dh: 'k', auth: 'a' } })
+  const sub = id => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: 'k', auth: 'a' } })
   savePushSubscription('p-push', sub(1))
   savePushSubscription('p-push-other', sub(2))
   await change(ana.s, 'p-push')
@@ -150,14 +150,14 @@ test('un join que verificaba la contraseña antigua mientras se cambiaba no entr
   }
 })
 
-const subscription = id => ({ endpoint: `https://push.example/${id}`, keys: { p256dh: 'k', auth: 'a' } })
+const subscription = id => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${id}`, keys: { p256dh: 'k', auth: 'a' } })
 
 test('quien la cambia conserva los avisos de su dispositivo', async () => {
   const ana = await room('p-keep')
   savePushSubscription('p-keep', subscription('mine'))
   savePushSubscription('p-keep', subscription('theirs'))
-  await change(ana.s, 'p-keep', { pushEndpoint: 'https://push.example/mine' })
-  assert.deepEqual(getRoomSubscriptions('p-keep').map(s => s.endpoint), ['https://push.example/mine'])
+  await change(ana.s, 'p-keep', { pushEndpoint: 'https://fcm.googleapis.com/fcm/send/mine' })
+  assert.deepEqual(getRoomSubscriptions('p-keep').map(s => s.endpoint), ['https://fcm.googleapis.com/fcm/send/mine'])
 })
 
 test('push-status dice si el servidor avisa a este dispositivo en esta sala', async () => {
@@ -166,8 +166,8 @@ test('push-status dice si el servidor avisa a este dispositivo en esta sala', as
   savePushSubscription('p-status', subscription('s1'))
   savePushSubscription('p-status-other', subscription('s2'))
   const status = (endpoint, name = 'p-status') => emitAck(ana.s, 'push-status', { room: name, endpoint })
-  assert.deepEqual(await status('https://push.example/s1'), { subscribed: true })
-  assert.deepEqual(await status('https://push.example/s2'), { subscribed: false })
+  assert.deepEqual(await status('https://fcm.googleapis.com/fcm/send/s1'), { subscribed: true })
+  assert.deepEqual(await status('https://fcm.googleapis.com/fcm/send/s2'), { subscribed: false })
   // Sin haber entrado en la sala no se responde.
-  await assert.rejects(emitAck(client(), 'push-status', { room: 'p-status', endpoint: 'https://push.example/s1' }, 300))
+  await assert.rejects(emitAck(client(), 'push-status', { room: 'p-status', endpoint: 'https://fcm.googleapis.com/fcm/send/s1' }, 300))
 })

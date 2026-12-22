@@ -3,6 +3,7 @@ import { getPendingReminderEvents, markReminderSent } from '../db/events.js'
 import { getRoomSubscriptions, deletePushSubscription } from '../db/push.js'
 import { zonedWallTimeToInstant } from '../lib/time.js'
 import { logger } from '../lib/logger.js'
+import { isAllowedPushEndpoint } from './pushEndpoint.js'
 
 const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/
 // Margen tras el comienzo durante el que un aviso atrasado (servidor caído o
@@ -52,6 +53,12 @@ export const pushTransport = {
 // Envía a un dispositivo. `urgency: high` evita que el móvil en reposo lo
 // aplace; `ttl` (segundos) es cuánto lo guarda el servicio si está sin red.
 export async function deliver(sub, payload, { ttl, delays = RETRY_DELAYS_MS }) {
+  // Filas guardadas antes de que se validara el destino.
+  if (!isAllowedPushEndpoint(sub.endpoint)) {
+    deletePushSubscription(sub.endpoint)
+    logger.warn('push subscription con destino no admitido eliminada')
+    return { ok: false }
+  }
   const subscription = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }
   const options = { TTL: ttl, urgency: 'high', timeout: 10_000 }
   for (let attempt = 0; ; attempt++) {

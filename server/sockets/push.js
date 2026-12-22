@@ -21,7 +21,9 @@ function testError(status) {
 
 export function registerPushHandlers(io, socket) {
   safeAuthedOn(socket, 'subscribe-push', 'push-error', { message: 'No se pudo registrar el dispositivo' }, ({ room, subscription }) => {
-    if (!isValidPushSubscription(subscription)) return
+    if (!isValidPushSubscription(subscription)) {
+      return socket.emit('push-error', { message: 'No se admite el servicio de avisos de este navegador.' })
+    }
     if (!subscribeLimiter(socket.id).allowed) {
       return socket.emit('push-error', { message: 'Demasiados intentos de registrar este dispositivo. Inténtalo más tarde.' })
     }

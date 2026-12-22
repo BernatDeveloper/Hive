@@ -2,6 +2,8 @@
 // dependencias. Un payload inválido → el handler hace `return` (o emite su
 // evento de error) y no persiste nada.
 
+import { isAllowedPushEndpoint } from '../services/pushEndpoint.js'
+
 // Longitud mínima de contraseña para salas NUEVAS. Las existentes con
 // contraseñas más cortas siguen pudiendo hacer join (no se re-valida).
 export const MIN_PASSWORD = 8
@@ -78,6 +80,7 @@ export function isValidEventInput(event) {
 export function isValidPushSubscription(sub) {
   return isObject(sub)
     && str(sub.endpoint, MAX.pushEndpoint)
+    && isAllowedPushEndpoint(sub.endpoint)
     && isObject(sub.keys)
     && str(sub.keys.p256dh, MAX.pushKey)
     && str(sub.keys.auth, MAX.pushKey)
