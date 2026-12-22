@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense } from '../../types'
-import { lockedPeople, memberNames, summarizeAccount } from './accounts'
+import { lockedPeople, memberNames, roomCandidates, summarizeAccount } from './accounts'
 
 const expense = (account_id: string, amount_cents: number, paid_by: string, to: string[], kind: Expense['kind'] = 'expense') => ({
   account_id, amount_cents, paid_by, kind,
@@ -27,6 +27,11 @@ describe('cuentas', () => {
   it('no se puede quitar a quien tiene gastos en la cuenta', () => {
     const account = { id: 'a', room: 'r', name: 'A', closed: false, person_ids: ['ana', 'luis', 'pau'], created_at: '' }
     expect([...lockedPeople(list, account)].sort()).toEqual(['ana', 'luis'])
+  })
+
+  it('propone los miembros de la sala sin repetidos, invitados ni personas ya añadidas', () => {
+    const members = ['Ana', ' ana ', 'Invitado', 'Luis', 'Marta'].map(name => ({ name }))
+    expect(roomCandidates(members, [{ name: 'LUIS' }])).toEqual(['Ana', 'Marta'])
   })
 
   it('resume los nombres', () => {

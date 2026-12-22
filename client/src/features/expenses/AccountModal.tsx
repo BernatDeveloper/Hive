@@ -6,12 +6,14 @@ import DiscardDialog from '../../shared/DiscardDialog'
 import { useDiscardGuard } from '../../shared/useDiscardGuard'
 import { hasChanges } from '../../shared/hasChanges'
 import { useConnection } from '../../socket'
+import { nameKey, roomCandidates } from './accounts'
 import type { AccountChanges, SaveResult } from './useExpenses'
 
 interface Props {
   account: ExpenseAccount | null   // null = cuenta nueva
   people: ExpensePerson[]
   locked: Set<string>              // con gastos en la cuenta: no se pueden quitar
+  roomMembers: { name: string }[]  // solo se proponen al crear
   expenseCount: number
   onAddPerson: (name: string) => Promise<SaveResult>
   onCreate: (name: string, personIds: string[]) => Promise<SaveResult>
@@ -21,7 +23,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function AccountModal({ account, people, locked, expenseCount, onAddPerson, onCreate, onUpdate, onDelete, onSaved, onClose }: Props) {
+export default function AccountModal({ account, people, locked, roomMembers, expenseCount, onAddPerson, onCreate, onUpdate, onDelete, onSaved, onClose }: Props) {
   // Crear y cambiar cuentas necesita la respuesta del servidor.
   const online = useConnection() === 'connected'
   const [initial] = useState(() => ({
@@ -31,12 +33,14 @@ export default function AccountModal({ account, people, locked, expenseCount, on
   const [name, setName] = useState(initial.name)
   const [members, setMembers] = useState<string[]>(initial.members)
   const [newPerson, setNewPerson] = useState('')
+  // Los de la sala salen marcados: se guarda a quién se ha desmarcado.
+  const [excluded, setExcluded] = useState<string[]>([])
   const [tried, setTried] = useState(false)
   const [sending, setSending] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  const guard = useDiscardGuard(hasChanges(initial, { name, members }) || newPerson.trim() !== '', onClose)
+  const guard = useDiscardGuard(hasChanges(initial, { name, members }) || excluded.length > 0 || newPerson.trim() !== '', onClose)
   const sheetRef = useSwipeToDismiss(onClose, guard.holdBack)
   const { requestClose } = guard
 
@@ -47,8 +51,11 @@ export default function AccountModal({ account, people, locked, expenseCount, on
   }, [requestClose])
 
   const eligible = people.filter(p => !p.archived || initial.members.includes(p.id))
+  // Quien solo está en la sala se guarda como persona al crear la cuenta.
+  const candidates = account ? [] : roomCandidates(roomMembers, people)
+  const chosen = candidates.filter(n => !excluded.includes(nameKey(n)))
   const nameError = !name.trim() ? 'Ponle un nombre' : null
-  const membersError = members.length === 0 ? 'Elige quién participa' : null
+  const membersError = members.length + chosen.length === 0 ? 'Elige quién participa' : null
 
   const failed = (res: SaveResult) => setMessage(res.message ?? 'No se pudo guardar. Inténtalo de nuevo.')
 
@@ -85,7 +92,20 @@ export default function AccountModal({ account, people, locked, expenseCount, on
     if (nameError || membersError) return
     void submit(() => account
       ? onUpdate(account.id, { name: name.trim(), person_ids: members })
-      : onCreate(name.trim(), members))
+      : createWithRoomMembers())
+  }
+
+  async function createWithRoomMembers(): Promise<SaveResult> {
+    const ids = [...members]
+    for (const candidate of chosen) {
+      const res = await onAddPerson(candidate)
+      if (res.status !== 'ok' || !res.person) return res
+      const { id } = res.person
+      ids.push(id)
+      // Si algo falla después, ya cuenta como persona marcada.
+      setMembers(current => [...current, id])
+    }
+    return onCreate(name.trim(), ids)
   }
 
   function remove() {
@@ -129,6 +149,18 @@ export default function AccountModal({ account, people, locked, expenseCount, on
                     />
                     <span>{p.name}</span>
                     {locked.has(p.id) && <span className="expense-split-share">con gastos</span>}
+                  </label>
+                </li>
+              ))}
+              {candidates.map(n => (
+                <li key={`sala:${nameKey(n)}`}>
+                  <label className="expense-split-person">
+                    <input
+                      type="checkbox"
+                      checked={!excluded.includes(nameKey(n))}
+                      onChange={e => setExcluded(e.target.checked ? excluded.filter(k => k !== nameKey(n)) : [...excluded, nameKey(n)])}
+                    />
+                    <span>{n}</span>
                   </label>
                 </li>
               ))}

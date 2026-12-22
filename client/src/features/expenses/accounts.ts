@@ -23,6 +23,22 @@ export function lockedPeople(expenses: Expense[], account: ExpenseAccount): Set<
     .flatMap(e => [e.paid_by, ...e.shares.map(s => s.person_id)]))
 }
 
+export const nameKey = (name: string) => name.trim().toLocaleLowerCase('es')
+
+// Miembros de la sala que aún no son personas de gastos. La sala guarda
+// dispositivos: los nombres repetidos se juntan e "Invitado" no identifica a nadie.
+export function roomCandidates(members: { name: string }[], people: { name: string }[]): string[] {
+  const seen = new Set(['', 'invitado', ...people.map(p => nameKey(p.name))])
+  const names: string[] = []
+  for (const { name } of members) {
+    const key = nameKey(name)
+    if (seen.has(key)) continue
+    seen.add(key)
+    names.push(name.trim())
+  }
+  return names
+}
+
 // "Ana, Luis y 2 más"
 export function memberNames(names: string[], shown = 3): string {
   if (names.length <= 1) return names[0] ?? ''
