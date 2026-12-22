@@ -68,6 +68,9 @@
 .expense-people li.is-archived .expense-avatar, .expense-people li.is-archived .expense-person-name { opacity: 0.55; }
 .expense-people .btn-ghost { padding: 0.35rem 0.5rem; font-size: 0.78rem; }
 .expense-person-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.expense-person-name.is-asking { white-space: normal; overflow-wrap: anywhere; }
+.expense-person-reason { display: block; font-size: 0.72rem; color: var(--muted); }
+.expense-people .expense-person-delete { display: flex; padding: 0.45rem; }
 .expense-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
 
 /* "Paga" y "Fecha" van en la misma fila: misma altura. */

@@ -8,6 +8,7 @@ export interface ExpenseData {
   people: ExpensePerson[]
   accounts?: ExpenseAccount[]   // sin él, el servidor aún no tiene cuentas
   recurrences?: ExpenseRecurrence[]   // ídem, sin gastos que se repitan
+  personDelete?: boolean   // el servidor sabe eliminar personas
 }
 
 // Lo que manda el formulario. Con `equal` van `participants` (las partes las
@@ -59,6 +60,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
   // null = servidor sin cuentas: el módulo funciona como una sola lista.
   const [accounts, setAccounts] = useState<ExpenseAccount[] | null>(initial.accounts ?? null)
   const [recurrences, setRecurrences] = useState<ExpenseRecurrence[] | null>(initial.recurrences ?? null)
+  const [personDelete, setPersonDelete] = useState(initial.personDelete ?? false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -68,6 +70,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
     function onDeleted(id: string) { setExpenses(prev => prev.filter(x => x.id !== id)) }
     function onPersonCreated(p: ExpensePerson) { setPeople(prev => prev.some(x => x.id === p.id) ? prev : [...prev, p]) }
     function onPersonUpdated(p: ExpensePerson) { setPeople(prev => prev.map(x => x.id === p.id ? p : x)) }
+    function onPersonDeleted(id: string) { setPeople(prev => prev.filter(x => x.id !== id)) }
     function onAccountCreated(a: ExpenseAccount) { setAccounts(prev => !prev || prev.some(x => x.id === a.id) ? prev : [...prev, a]) }
     function onAccountUpdated(a: ExpenseAccount) { setAccounts(prev => prev && prev.map(x => x.id === a.id ? a : x)) }
     // Los gastos de una cuenta borrada se van con ella.
@@ -80,11 +83,12 @@ export function useExpenses(room: string, initial: ExpenseData) {
     function onRecurrenceUpdated(r: ExpenseRecurrence) { setRecurrences(prev => prev && prev.map(x => x.id === r.id ? r : x)) }
     function onRecurrenceDeleted(id: string) { setRecurrences(prev => prev && prev.filter(x => x.id !== id)) }
     function onError(payload: { message?: string }) { setError(payload?.message ?? 'No se pudo guardar') }
-    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[]; expenseAccounts?: ExpenseAccount[]; expenseRecurrences?: ExpenseRecurrence[] }) {
+    function onGranted(payload: { expenses?: Expense[]; expensePeople?: ExpensePerson[]; expenseAccounts?: ExpenseAccount[]; expenseRecurrences?: ExpenseRecurrence[]; expensePersonDelete?: boolean }) {
       setExpenses(payload.expenses ?? [])
       setPeople(payload.expensePeople ?? [])
       setAccounts(payload.expenseAccounts ?? null)
       setRecurrences(payload.expenseRecurrences ?? null)
+      setPersonDelete(payload.expensePersonDelete ?? false)
     }
 
     socket.on('expense-created', onCreated)
@@ -92,6 +96,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
     socket.on('expense-deleted', onDeleted)
     socket.on('expense-person-created', onPersonCreated)
     socket.on('expense-person-updated', onPersonUpdated)
+    socket.on('expense-person-deleted', onPersonDeleted)
     socket.on('expense-account-created', onAccountCreated)
     socket.on('expense-account-updated', onAccountUpdated)
     socket.on('expense-account-deleted', onAccountDeleted)
@@ -106,6 +111,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
       socket.off('expense-deleted', onDeleted)
       socket.off('expense-person-created', onPersonCreated)
       socket.off('expense-person-updated', onPersonUpdated)
+      socket.off('expense-person-deleted', onPersonDeleted)
       socket.off('expense-account-created', onAccountCreated)
       socket.off('expense-account-updated', onAccountUpdated)
       socket.off('expense-account-deleted', onAccountDeleted)
@@ -127,6 +133,7 @@ export function useExpenses(room: string, initial: ExpenseData) {
     people,
     accounts,
     recurrences,
+    personDelete,
     error,
     clearError: () => setError(null),
     // Sin conexión se encola y resuelve `timeout`: se envía una vez al volver.
@@ -143,6 +150,8 @@ export function useExpenses(room: string, initial: ExpenseData) {
       emitWriteAck<SaveResult>('create-expense-person', { room, name, color: randomIdentityColor() }, { status: 'timeout' }),
     updatePerson: (id: string, changes: { name?: string; archived?: boolean }): Promise<SaveResult> =>
       emitWriteAck<SaveResult>('update-expense-person', { room, id, ...changes }, { status: 'timeout' }),
+    deletePerson: (id: string): Promise<SaveResult> =>
+      emitWriteAck<SaveResult>('delete-expense-person', { room, id }, { status: 'timeout' }),
     createAccount: (name: string, personIds: string[]): Promise<SaveResult> =>
       emitWriteAck<SaveResult>('create-expense-account', { room, name, person_ids: personIds }, { status: 'timeout' }),
     updateAccount: (id: string, changes: AccountChanges): Promise<SaveResult> =>

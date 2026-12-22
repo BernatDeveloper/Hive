@@ -91,7 +91,7 @@ export default function AccountModal({ account, people, locked, roomMembers, exp
     setTried(true)
     if (nameError || membersError) return
     void submit(() => account
-      ? onUpdate(account.id, { name: name.trim(), person_ids: members })
+      ? onUpdate(account.id, { name: name.trim(), person_ids: members.filter(id => people.some(p => p.id === id)) })
       : createWithRoomMembers())
   }
 

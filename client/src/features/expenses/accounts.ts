@@ -1,4 +1,4 @@
-import type { Expense, ExpenseAccount } from '../../types'
+import type { Expense, ExpenseAccount, ExpenseRecurrence } from '../../types'
 import { computeBalances, suggestTransfers } from './balances'
 
 export interface AccountSummary {
@@ -21,6 +21,17 @@ export function lockedPeople(expenses: Expense[], account: ExpenseAccount): Set<
   return new Set(expenses
     .filter(e => e.account_id === account.id)
     .flatMap(e => [e.paid_by, ...e.shares.map(s => s.person_id)]))
+}
+
+// Por qué una persona no se puede eliminar (null = sí se puede). El servidor lo
+// comprueba igualmente.
+export function deleteBlocker(personId: string, expenses: Expense[], recurrences: ExpenseRecurrence[], accounts: ExpenseAccount[]): string | null {
+  const uses = ({ paid_by, shares }: Pick<Expense, 'paid_by' | 'shares'>) =>
+    paid_by === personId || shares.some(s => s.person_id === personId)
+  if (expenses.some(uses)) return 'Con gastos'
+  if (recurrences.some(uses)) return 'Gasto repetido'
+  if (accounts.some(a => a.person_ids.length === 1 && a.person_ids[0] === personId)) return 'Única en una cuenta'
+  return null
 }
 
 export const nameKey = (name: string) => name.trim().toLocaleLowerCase('es')

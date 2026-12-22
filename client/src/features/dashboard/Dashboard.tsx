@@ -340,6 +340,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             onDelete={(id) => { expenses.deleteExpense(id).then(undo.offer) }}
             onAddPerson={expenses.addPerson}
             onUpdatePerson={expenses.updatePerson}
+            onDeletePerson={expenses.personDelete ? expenses.deletePerson : undefined}
           />
         )}
       </main>
