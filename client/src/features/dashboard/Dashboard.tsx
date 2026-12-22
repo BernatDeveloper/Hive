@@ -326,6 +326,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             expenses={expenses.expenses}
             people={expenses.people}
             accounts={expenses.accounts}
+            roomMembers={presence}
             onCreateAccount={expenses.createAccount}
             onUpdateAccount={expenses.updateAccount}
             onDeleteAccount={(id) => { expenses.deleteAccount(id).then(undo.offer) }}

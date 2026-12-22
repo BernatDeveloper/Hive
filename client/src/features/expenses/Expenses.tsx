@@ -17,6 +17,7 @@ interface Props {
   expenses: Expense[]
   people: ExpensePerson[]
   accounts: ExpenseAccount[] | null   // null = servidor sin cuentas
+  roomMembers: { name: string }[]
   onCreateAccount: (name: string, personIds: string[]) => Promise<SaveResult>
   onUpdateAccount: (id: string, changes: AccountChanges) => Promise<SaveResult>
   onDeleteAccount: (id: string) => void
@@ -40,7 +41,7 @@ function writePayer(room: string, id: string) {
   try { localStorage.setItem(payerKey(room), id) } catch { /* solo es una comodidad */ }
 }
 
-export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
+export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
   const [showPeople, setShowPeople] = useState(false)
   const [view, setView] = useState<'list' | 'balances'>('list')
@@ -214,6 +215,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
           people={allPeople}
           locked={editingAccount === 'new' ? new Set() : lockedPeople(allExpenses, editingAccount)}
           expenseCount={editingAccount === 'new' ? 0 : summarizeAccount(allExpenses, editingAccount.id).count}
+          roomMembers={roomMembers}
           onAddPerson={onAddPerson}
           onCreate={onCreateAccount}
           onUpdate={onUpdateAccount}
