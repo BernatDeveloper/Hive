@@ -21,9 +21,16 @@ function canDrag(target: Element, sheet: HTMLElement): boolean {
 // punto, como en Instagram. Devuelve el ref del panel. Los listeners son
 // nativos porque React registra `touchmove` como pasivo y no dejaría impedir
 // el scroll mientras se arrastra.
-export function useSwipeToDismiss(onDismiss: () => void) {
+//
+// `holdBack` se consulta antes de cerrar: si devuelve true, el panel vuelve a
+// su sitio (p. ej. para confirmar que se descartan cambios).
+export function useSwipeToDismiss(onDismiss: () => void, holdBack?: () => boolean) {
   const dismissRef = useRef(onDismiss)
-  useEffect(() => { dismissRef.current = onDismiss })
+  const holdBackRef = useRef(holdBack)
+  useEffect(() => {
+    dismissRef.current = onDismiss
+    holdBackRef.current = holdBack
+  })
 
   return useCallback((sheet: HTMLElement | null) => {
     if (!sheet) return
@@ -68,7 +75,7 @@ export function useSwipeToDismiss(onDismiss: () => void) {
     function onEnd(e: TouchEvent) {
       if (intent !== 'drag') return
       intent = 'ignore'
-      if (e.type === 'touchend' && shouldDismiss(distance, velocity)) {
+      if (e.type === 'touchend' && shouldDismiss(distance, velocity) && !holdBackRef.current?.()) {
         // Sale por abajo antes de desmontarse.
         move(sheet!.offsetHeight, true)
         closing = setTimeout(() => dismissRef.current(), ANIMATION_MS)
