@@ -256,16 +256,20 @@ Al crear un evento con `recurrence_rule !== 'none'`, el servidor (`generateRecur
 
 ## Zona horaria de sala (recordatorios)
 
-Cada sala tiene una `timezone` IANA (`room.timezone`). El **modelo es "hora de
-pared, sin instante fijo"** para el cálculo del recordatorio: `effectiveStart`
-(`server/services/reminders.js`) toma los dígitos de `event.start` (recortados
-a `YYYY-MM-DDTHH:mm`, o `${start}T09:00` si es de día completo) y los
-reinterpreta como esa hora de pared **en la zona de la sala**, vía
-`zonedWallTimeToInstant` (`server/lib/time.js`). Consecuencia deseada: un
-evento "20:00" dispara el push a las 20:00 de la zona configurada, sea cual
-sea — si cambias la zona de la sala, el mismo evento recalcula su instante de
-disparo sin tocar el evento. **El display del calendario no cambia**: sigue
-mostrando la hora de pared tal cual para todos, en cualquier navegador.
+Cada sala tiene una `timezone` IANA (`room.timezone`). **Un evento con hora se
+guarda como instante UTC** (`…Z`, `buildEventDates`), así que `effectiveStart`
+(`server/services/reminders.js`) usa ese instante tal cual. La zona de la sala
+solo interviene cuando no hay instante: eventos de día completo (se avisa
+respecto a las 09:00 de la sala) y datos antiguos sin zona. (Hasta diciembre de
+2026 se reinterpretaban los dígitos UTC como hora local y los avisos salían 1-2 h
+antes.)
+
+### Envío de recordatorios
+- Pasada cada 20 s. `reminderState`: `due` desde `inicio - antelación` hasta 15 min después del inicio; más tarde se descarta. El texto dice lo que falta de verdad ("Empieza en 1 h 30 min · sala")
+- `deliver`: `urgency: 'high'` (sin ella Android lo aplaza en reposo), `TTL` hasta el fin de ese margen, 2 reintentos en fallos de red/429/5xx; 404/410 borra la suscripción. Cada recordatorio deja en el log cuántos envíos fueron bien
+- `test-push` `{ room, endpoint }` → ack `{ ok, error? }`: aviso de prueba solo a este dispositivo (5/min por socket). Botón "Enviar aviso de prueba" en Ajustes
+- Cliente (`features/push/`): `localStorage['pushRooms']` recuerda dónde se han pedido avisos; `usePushSync` vuelve a registrar el dispositivo al entrar o reconectar si el permiso sigue concedido. El interruptor solo se marca cuando `push-status` lo confirma
+- **iPhone/iPad:** Web Push solo existe en la app añadida a la pantalla de inicio (iOS 16.4+); desde Safari, Ajustes lo explica. La app instalada tiene almacenamiento propio: hay que entrar en la sala y activar los avisos dentro de ella
 
 - `RoomSettings` tiene un selector de zona (`Intl.supportedValuesOf('timeZone')`)
   que emite `update-room-timezone`.
@@ -631,6 +635,7 @@ sockets/
   undo.js             `undo-delete` → restaura desde la ventana de `services/undo.js`
   rooms.js / events.js / lists.js / notes.js / bookmarks.js / push.js   un registrador de handlers por dominio (bookmarks.js: `loadPreview` en segundo plano + `withPreviewSlot`, tope de 4 descargas a la vez)
 test/
+  push-test.test.js   aviso de prueba: solo a este dispositivo, motivo del fallo
   setup.js            --import de `pnpm test`: env de prueba + DB_PATH y BACKUP_DIR temporales por proceso (se borran al salir)
   helpers.js          startTestServer() (compone app/io/handlers sin index.js ni webpush), connect(), once()
   guard.test.js       protección por conexión/socket con límites bajos: uso normal intacto, inundación descartada con "rate-limited", cubo de escrituras, baneo por faltas (cierra sockets, rechaza conexiones, caduca), máx. sockets por IP, conexiones/minuto, IP no fiable sin límites, mensaje demasiado grande, origen comprobado también en WebSocket y polling

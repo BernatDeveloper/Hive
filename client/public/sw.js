@@ -7,11 +7,15 @@ self.addEventListener('message', (event) => {
 })
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {}
+  // Siempre hay que mostrar algo: iOS retira la suscripción si un push no
+  // acaba en una notificación.
+  let data = {}
+  try { data = event.data?.json() ?? {} } catch { /* contenido no legible */ }
   event.waitUntil(
     self.registration.showNotification(data.title || 'Recordatorio', {
       body: data.body || '',
       tag: data.eventId,
+      icon: '/icon-192.png',
       data: { url: data.url || '/' }
     })
   )

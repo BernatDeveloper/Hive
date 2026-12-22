@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import '../../shared/modal.css'
 import './room-settings.css'
-import { socket, emitWrite } from '../../socket'
+import { emitWrite } from '../../socket'
 import { subscribeToPush, getCurrentSubscription } from '../../push'
+import { currentPushSupport, registerRoomPush, sendTestPush, syncRoomPush } from '../push/roomPush'
+import { setPushWanted } from '../push/pushState'
 import type { Event, Room } from '../../types'
 import {
   getIdentity, getRoomOverride, setGlobalIdentity, setRoomOverride, clearRoomOverride,
@@ -155,17 +157,13 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
   const [pushDenied, setPushDenied] = useState(() => 'Notification' in window && Notification.permission === 'denied')
   const [pushLoading, setPushLoading] = useState(false)
 
+  const [pushSupport] = useState(currentPushSupport)
+  const [pushMessage, setPushMessage] = useState<{ error: boolean; text: string } | null>(null)
+
   useEffect(() => {
     let cancelled = false
-    getCurrentSubscription().then(async sub => {
-      if (!sub) return
-      // La suscripción del navegador no basta: el servidor la borra al cambiar
-      // la contraseña, y puede ser de otra sala. Sin respuesta, se da por buena.
-      const enabled = await socket.timeout(5000)
-        .emitWithAck('push-status', { room: room.name, endpoint: sub.endpoint })
-        .then((res: { subscribed: boolean }) => res.subscribed, () => true)
-      if (!cancelled) setPushEnabled(enabled)
-    })
+    // La suscripción del navegador no basta: manda lo que tenga el servidor.
+    syncRoomPush(room.name).then(enabled => { if (!cancelled) setPushEnabled(enabled) }, () => {})
     return () => { cancelled = true }
   }, [room.name])
 
@@ -173,23 +171,40 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
 
   async function togglePush() {
     setPushLoading(true)
+    setPushMessage(null)
     try {
       if (pushEnabled) {
+        setPushWanted(room.name, false)
         const sub = await getCurrentSubscription()
         // La suscripción del navegador se conserva: la comparten las demás salas.
         if (sub) emitWrite('unsubscribe-push', { room: room.name, endpoint: sub.endpoint })
         setPushEnabled(false)
       } else {
         const sub = await subscribeToPush()
-        if (sub) {
-          socket.emit('subscribe-push', { room: room.name, subscription: sub.toJSON() })
-          setPushEnabled(true)
+        const registered = sub !== null && await registerRoomPush(room.name, sub)
+        if (registered) setPushWanted(room.name, true)
+        setPushEnabled(registered)
+        setPushDenied(Notification.permission === 'denied')
+        if (!registered && Notification.permission === 'granted') {
+          setPushMessage({ error: true, text: 'No se han podido activar los avisos. Comprueba la conexión e inténtalo de nuevo.' })
         }
-        if ('Notification' in window) setPushDenied(Notification.permission === 'denied')
       }
+    } catch (err) {
+      console.error('[push] toggle', err)
+      setPushMessage({ error: true, text: 'Este navegador no ha permitido activar los avisos.' })
     } finally {
       setPushLoading(false)
     }
+  }
+
+  async function testPush() {
+    setPushLoading(true)
+    setPushMessage(null)
+    const res = await sendTestPush(room.name)
+    setPushMessage(res.ok
+      ? { error: false, text: 'Aviso enviado. Debe aparecer en unos segundos.' }
+      : { error: true, text: res.error ?? 'No se pudo enviar.' })
+    setPushLoading(false)
   }
 
   return (
@@ -250,7 +265,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
               />
             </div>
             <p className="settings-notify-text" style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: '0.4rem' }}>
-              Gobierna a qué hora llegan los avisos de recordatorio — no cambia cómo se ven las horas en el calendario.
+              Solo afecta a los avisos de eventos de día completo, que se calculan sobre las 09:00 de esta zona. No cambia cómo se ven las horas en el calendario.
             </p>
           </div>
 
@@ -304,7 +319,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
                 aria-checked={pushEnabled}
                 className={`toggle-switch${pushEnabled ? ' toggle-switch--on' : ''}`}
                 onClick={togglePush}
-                disabled={pushLoading || pushDenied}
+                disabled={pushLoading || pushDenied || pushSupport !== 'ok'}
                 aria-label="Activar avisos en este dispositivo"
               >
                 <span className="toggle-switch-thumb" />
@@ -313,6 +328,25 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
             {pushDenied && (
               <p className="settings-notify-denied">
                 Bloqueaste las notificaciones para este sitio. Actívalas desde los ajustes del navegador para recibir avisos.
+              </p>
+            )}
+            {pushSupport === 'ios-needs-install' && (
+              <p className="settings-notify-denied">
+                En iPhone y iPad los avisos solo funcionan con la app instalada (iOS 16.4 o posterior): en Safari pulsa
+                Compartir → «Añadir a pantalla de inicio», abre Hive desde el icono, entra en la sala y actívalos ahí.
+              </p>
+            )}
+            {pushSupport === 'unsupported' && (
+              <p className="settings-notify-denied">Este navegador no admite avisos.</p>
+            )}
+            {pushEnabled && (
+              <button type="button" className="btn-ghost" style={{ marginTop: '0.6rem' }} onClick={testPush} disabled={pushLoading}>
+                Enviar aviso de prueba
+              </button>
+            )}
+            {pushMessage && (
+              <p className="settings-notify-denied" role="status" style={pushMessage.error ? undefined : { color: 'var(--muted)', background: 'var(--surface-2)' }}>
+                {pushMessage.text}
               </p>
             )}
           </div>

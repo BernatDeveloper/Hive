@@ -22,6 +22,10 @@ export function deletePushSubscription(endpoint, room) {
   else db.prepare('DELETE FROM push_subscription WHERE endpoint = ?').run(endpoint)
 }
 
+export function getRoomSubscription(room, endpoint) {
+  return db.prepare('SELECT endpoint, p256dh, auth FROM push_subscription WHERE room = ? AND endpoint = ?').get(room, endpoint)
+}
+
 export function getRoomSubscriptions(room) {
   return db.prepare('SELECT endpoint, p256dh, auth FROM push_subscription WHERE room = ?').all(room)
 }
