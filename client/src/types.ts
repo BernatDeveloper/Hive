@@ -98,6 +98,37 @@ export interface Bookmark {
   edited_at: string | null
 }
 
+export interface ExpensePerson {
+  id: string
+  room: string
+  name: string
+  color: string | null
+  archived: boolean   // ya no participa en gastos nuevos
+  created_at: string
+}
+
+export interface ExpenseShare {
+  person_id: string
+  share_cents: number
+}
+
+// Importes siempre en céntimos enteros; la suma de `shares` es `amount_cents`.
+export interface Expense {
+  id: string
+  room: string
+  kind: 'expense' | 'payment'   // payment = una persona salda con otra
+  description: string
+  amount_cents: number
+  paid_by: string               // id de ExpensePerson
+  date: string                  // YYYY-MM-DD
+  split_mode: 'equal' | 'exact'
+  shares: ExpenseShare[]
+  created_at: string
+  updated_at: string            // testigo de versión para la concurrencia optimista
+  last_editor_name: string | null
+  last_editor_color: string | null
+}
+
 export interface Note {
   id: string
   room: string

@@ -4,7 +4,7 @@ import { logger } from '../lib/logger.js'
 const ROOM_INACTIVITY_YEARS = 2
 const EVENT_MAX_AGE_YEARS = 3
 
-// Borra salas sin actividad (evento / ítem de lista / nota / marcador) en más de 2 años.
+// Borra salas sin actividad (evento / ítem de lista / nota / marcador / gasto) en más de 2 años.
 // TODAS las señales de actividad deben ser anteriores al umbral: usar
 // COALESCE(MAX(x), '') por tabla (no COALESCE(a, b, c), que devuelve el primer
 // valor no nulo y podría quedarse con una señal vieja mientras ignora una
@@ -20,6 +20,7 @@ export function cleanInactiveRooms() {
       AND COALESCE((SELECT MAX(updated_at) FROM list_item WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM note      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM bookmark  WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
+      AND COALESCE((SELECT MAX(updated_at) FROM expense   WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND r.created_at                                                               < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
   `).all().map(r => r.name)
 

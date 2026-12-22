@@ -3,6 +3,7 @@ import { registerEventHandlers } from './events.js'
 import { registerListHandlers } from './lists.js'
 import { registerNoteHandlers } from './notes.js'
 import { registerBookmarkHandlers } from './bookmarks.js'
+import { registerExpenseHandlers } from './expenses.js'
 import { registerPushHandlers } from './push.js'
 import { registerPresenceHandlers } from './presence.js'
 import { registerUndoHandlers } from './undo.js'
@@ -14,6 +15,7 @@ export function registerSocketHandlers(io) {
     registerListHandlers(io, socket)
     registerNoteHandlers(io, socket)
     registerBookmarkHandlers(io, socket)
+    registerExpenseHandlers(io, socket)
     registerPushHandlers(io, socket)
     registerPresenceHandlers(io, socket)
     registerUndoHandlers(io, socket)

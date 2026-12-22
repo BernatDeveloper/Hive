@@ -149,6 +149,46 @@ export function createSchema() {
     )
   `)
 
+  // Gastos compartidos (db/expenses.js). Las personas son de la sala, no
+  // dispositivos, y no se borran (se archivan) porque hay gastos que las citan.
+  // Importes en céntimos enteros; una fila de expense_share por participante.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense_person (
+      id         TEXT PRIMARY KEY,
+      room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      name       TEXT NOT NULL,
+      color      TEXT,
+      archived   INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )
+  `)
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense (
+      id                TEXT PRIMARY KEY,
+      room              TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      kind              TEXT NOT NULL CHECK (kind IN ('expense', 'payment')),
+      description       TEXT NOT NULL DEFAULT '',
+      amount_cents      INTEGER NOT NULL CHECK (amount_cents > 0),
+      paid_by           TEXT NOT NULL REFERENCES expense_person(id),
+      date              TEXT NOT NULL,
+      split_mode        TEXT NOT NULL CHECK (split_mode IN ('equal', 'exact')),
+      created_at        TEXT NOT NULL,
+      updated_at        TEXT NOT NULL,
+      last_editor_name  TEXT,
+      last_editor_color TEXT
+    )
+  `)
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS expense_share (
+      expense_id  TEXT NOT NULL REFERENCES expense(id) ON DELETE CASCADE,
+      person_id   TEXT NOT NULL REFERENCES expense_person(id),
+      share_cents INTEGER NOT NULL CHECK (share_cents > 0),
+      PRIMARY KEY (expense_id, person_id)
+    )
+  `)
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS push_subscription (
       id         TEXT PRIMARY KEY,
@@ -171,6 +211,8 @@ export function createSchema() {
     CREATE INDEX IF NOT EXISTS idx_list_item_list     ON list_item(list_id);
     CREATE INDEX IF NOT EXISTS idx_note_room          ON note(room);
     CREATE INDEX IF NOT EXISTS idx_bookmark_room      ON bookmark(room);
+    CREATE INDEX IF NOT EXISTS idx_expense_room        ON expense(room);
+    CREATE INDEX IF NOT EXISTS idx_expense_person_room ON expense_person(room);
     CREATE INDEX IF NOT EXISTS idx_push_sub_room      ON push_subscription(room);
   `)
 }

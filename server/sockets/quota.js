@@ -8,6 +8,8 @@ const NAMES = {
   note: 'notas',
   bookmark: 'marcadores',
   push_subscription: 'dispositivos con avisos',
+  expense: 'gastos',
+  expense_person: 'personas en gastos',
 }
 
 // true = cabe; false = se ha avisado al emisor por su evento de error y el
