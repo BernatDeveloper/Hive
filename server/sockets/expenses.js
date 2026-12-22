@@ -3,7 +3,7 @@ import {
   getExpense, createExpense, updateExpense, deleteExpense,
   getExpenseAccount, createExpenseAccount, updateExpenseAccount, deleteExpenseAccount,
   isDefaultAccount, useDefaultAccount, peopleWithExpenses,
-  createRecurrence, getRecurrence, updateRecurrence, deleteRecurrence, hasExpenseOn, getRoom,
+  createRecurrence, getRecurrence, updateRecurrence, deleteRecurrence, hasExpenseOn, getRoom, getRoomMembers,
 } from '../db/index.js'
 import { stash, pendingEntries } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -204,6 +204,7 @@ const DELETE_BLOCKED = {
   expenses: 'Tiene gastos o pagos apuntados: puedes archivarla',
   recurrence: 'Está en un gasto que se repite: puedes archivarla',
   'sole-member': 'Es la única participante de una cuenta: añade antes a otra persona',
+  member: 'Está en la sala: puedes archivarla',
   undo: 'Se acaba de borrar algo suyo que aún se puede deshacer. Prueba en unos segundos',
 }
 
@@ -217,6 +218,15 @@ function awaitingUndo(room, personId) {
     const { personIds, expenses, recurrences } = entry.deleted
     return personIds.includes(personId) || expenses.some(has) || recurrences.some(has)
   })
+}
+
+// La app no tiene cuentas: a quien está en la sala solo se le reconoce por el
+// nombre. "Invitado" no identifica a nadie.
+function isRoomMember(room, personId) {
+  const key = name => name.trim().toLocaleLowerCase('es')
+  const person = getExpensePeople(room).find(p => p.id === personId)
+  if (!person || key(person.name) === 'invitado') return false
+  return getRoomMembers(room).some(m => key(m.name) === key(person.name))
 }
 
 // Con ack responde al emisor; sin él (escritura encolada sin conexión) los
@@ -255,6 +265,7 @@ export function registerExpenseHandlers(io, socket) {
   safeAuthedOn(socket, 'delete-expense-person', 'expense-error', { message: 'No se pudo eliminar la persona' }, ({ room, id }, ack) => {
     if (!str(id, MAX.id)) return
     if (awaitingUndo(room, id)) return reject(socket, ack, DELETE_BLOCKED.undo)
+    if (isRoomMember(room, id)) return reject(socket, ack, DELETE_BLOCKED.member)
     const result = deleteExpensePerson(room, id)
     if (!result) return ack?.({ status: 'not-found' })
     if (result.blocked) return reject(socket, ack, DELETE_BLOCKED[result.blocked])

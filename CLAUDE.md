@@ -180,7 +180,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - Cada dispositivo que ha entrado alguna vez a la sala con `device_id` — permite listar también a quien no está conectado (ver "Presencia y miembros"). Un `join-room` sin `device_id` (o con formato inválido) tiene presencia en vivo pero no queda como miembro
 
 ### Gastos: `expense_person`, `expense`, `expense_share`
-- `expense_person`: personas de la sala (`name`, `color?`, `archived`). No son dispositivos ni `room_member`. Solo se borra a quien no tiene gastos, pagos ni repeticiones, no es la única de una cuenta y no está en un borrado que aún se pueda deshacer; si no, se archiva
+- `expense_person`: personas de la sala (`name`, `color?`, `archived`). No son dispositivos ni `room_member`. Solo se borra a quien no se llama como un miembro de la sala (`room_member`, sin distinguir mayúsculas), no tiene gastos, pagos ni repeticiones, no es la única de una cuenta y no está en un borrado que aún se pueda deshacer; si no, se archiva
 - `expense`: `kind` (`expense` | `payment`), `description`, `amount_cents`, `paid_by`, `date` (`YYYY-MM-DD`), `split_mode` (`equal` | `exact`), `updated_at` (concurrencia optimista) y atribución
 - `expense_share`: `(expense_id, person_id, share_cents)`. Céntimos enteros; la suma es el importe. Un pago tiene una sola parte: quien cobra
 - `expense_account` (`name`, `closed`, `is_default`) y `expense_account_person`: cuentas que agrupan gastos (una cena, un viaje, el piso). `expense.account_id` es su cuenta y no cambia al editar. Participantes = subconjunto de las personas de la sala; no se quita a quien tiene gastos en la cuenta. Cerrada: no admite gastos nuevos, sí pagos
