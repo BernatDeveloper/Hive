@@ -5,7 +5,7 @@ import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
 import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
-import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpensePerson } from './types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson } from './types'
 import type { ExpenseData } from './features/expenses/useExpenses'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
@@ -21,6 +21,7 @@ interface AccessGranted {
   expenses?: Expense[]
   expensePeople?: ExpensePerson[]
   expenseAccounts?: ExpenseAccount[]
+  expenseRecurrences?: ExpenseRecurrence[]
   session_token?: string
 }
 
@@ -98,7 +99,7 @@ export default function App() {
         setInitialListItems(p.listItems)
         setInitialNotes(p.notes)
         setInitialBookmarks(p.bookmarks)
-        setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts })
+        setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences })
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {

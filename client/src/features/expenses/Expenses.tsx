@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import './expenses.css'
-import type { Expense, ExpenseAccount, ExpensePerson } from '../../types'
+import type { Expense, ExpenseAccount, ExpensePerson, ExpenseRecurrence } from '../../types'
 import ExpenseModal from './ExpenseModal'
 import PeopleModal from './PeopleModal'
 import PaymentModal from './PaymentModal'
@@ -8,11 +8,12 @@ import Balances from './Balances'
 import Summary from './Summary'
 import { usedTags } from './summary'
 import AccountList from './AccountList'
+import RecurrenceList from './RecurrenceList'
 import AccountModal from './AccountModal'
 import { lockedPeople, summarizeAccount } from './accounts'
 import { formatCents } from './money'
 import { formatLocalDate } from '../calendar/dateUtils'
-import type { AccountChanges, ExpenseInput, SaveResult } from './useExpenses'
+import type { AccountChanges, ExpenseInput, RecurrenceChanges, SaveResult } from './useExpenses'
 
 interface Props {
   room: string
@@ -20,6 +21,9 @@ interface Props {
   people: ExpensePerson[]
   accounts: ExpenseAccount[] | null   // null = servidor sin cuentas
   roomMembers: { name: string }[]
+  recurrences: ExpenseRecurrence[] | null   // null = servidor sin repeticiones
+  onUpdateRecurrence: (id: string, updatedAt: string, changes: RecurrenceChanges) => Promise<SaveResult>
+  onDeleteRecurrence: (id: string) => void
   onCreateAccount: (name: string, personIds: string[]) => Promise<SaveResult>
   onUpdateAccount: (id: string, changes: AccountChanges) => Promise<SaveResult>
   onDeleteAccount: (id: string) => void
@@ -43,8 +47,9 @@ function writePayer(room: string, id: string) {
   try { localStorage.setItem(payerKey(room), id) } catch { /* solo es una comodidad */ }
 }
 
-export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
+export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, recurrences, onUpdateRecurrence, onDeleteRecurrence, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
+  const [editingRecurrence, setEditingRecurrence] = useState<ExpenseRecurrence | null>(null)
   const [showPeople, setShowPeople] = useState(false)
   const [view, setView] = useState<'list' | 'balances' | 'summary'>('list')
   const [accountId, setAccountId] = useState<string | null>(null)
@@ -61,6 +66,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
   const inList = accounts !== null && account === null
   const expenses = account ? allExpenses.filter(e => e.account_id === account.id) : allExpenses
   const people = account ? allPeople.filter(p => account.person_ids.includes(p.id)) : allPeople
+  const repeating = (recurrences ?? []).filter(r => !account || r.account_id === account.id)
   const hasPeople = people.some(p => !p.archived)
   const nameOf = (id: string) => allPeople.find(p => p.id === id)?.name ?? '—'
 
@@ -170,6 +176,10 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
           />
         )}
 
+        {!inList && view === 'list' && repeating.length > 0 && (
+          <RecurrenceList recurrences={repeating} onOpen={setEditingRecurrence} />
+        )}
+
         {!inList && view === 'list' && (hasPeople || account) && expenses.length === 0 && (
           <div className="expenses-empty"><p>Todavía no hay gastos.</p></div>
         )}
@@ -201,6 +211,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
 
       {!inList && open && (open === 'new' || open.kind === 'expense') && (
         <ExpenseModal
+          canRepeat={recurrences !== null}
           // La clave reinicia el formulario al cargar la versión del servidor.
           key={open === 'new' ? 'new' : `${open.id}:${open.updated_at}`}
           expense={open === 'new' ? null : open}
@@ -220,6 +231,22 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
           title={`${nameOf(open.paid_by)} pagó ${formatCents(open.amount_cents)} a ${nameOf(open.shares[0]?.person_id)}`}
           onDelete={() => { onDelete(open.id); setOpen(null) }}
           onClose={() => setOpen(null)}
+        />
+      )}
+
+      {editingRecurrence && (
+        <ExpenseModal
+          key={editingRecurrence.id}
+          expense={null}
+          recurrence={editingRecurrence}
+          people={people}
+          defaultPayer={null}
+          tags={usedTags(allExpenses)}
+          onSave={onCreate}
+          onSaveRecurrence={changes => onUpdateRecurrence(editingRecurrence.id, editingRecurrence.updated_at, changes)}
+          onDelete={() => onDeleteRecurrence(editingRecurrence.id)}
+          onReload={() => {}}
+          onClose={() => setEditingRecurrence(null)}
         />
       )}
 

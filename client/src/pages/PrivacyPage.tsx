@@ -51,7 +51,7 @@ export default function PrivacyPage() {
           <li>
             <strong>Lo que escribes en la sala:</strong> eventos, listas, notas, marcadores (enlaces con su título,
             descripción y etiquetas) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
-            entre las que se reparte, que pueden ser de gente que no usa la app; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
+            entre las que se reparte, que pueden ser de gente que no usa la app; también los datos de los gastos que programas para que se repitan; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
           </li>
           <li>
             <strong>Tu identidad ligera:</strong> el nombre y el color que eliges tú mismo (puede ser un apodo). Se
