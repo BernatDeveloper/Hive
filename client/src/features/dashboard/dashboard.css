@@ -269,3 +269,20 @@
   .dashboard-header-right .btn-ghost { padding: 0.4rem 0.6rem; font-size: 0.8rem; }
   .btn-back-module { font-size: 0.82rem; padding: 0.3rem 0.5rem; }
 }
+
+/* Nombre de la sala: botón para cambiar a otra guardada. */
+.dashboard-room-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.25rem 0.35rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+.dashboard-room-switch:hover { background: var(--surface-2); }
+.dashboard-room-switch svg { flex-shrink: 0; color: var(--muted); }

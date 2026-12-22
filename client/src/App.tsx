@@ -3,7 +3,7 @@ import './app.css'
 import './features/auth/auth.css'
 import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
-import { ConnectionBanner, socket, rememberRoom, forgetRoom, getStoredRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
+import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
 import type { Room, Event, List, ListItem, Note, Bookmark } from './types'
 import { parseShareParams } from './features/bookmarks/shareTarget'
@@ -37,14 +37,14 @@ export default function App() {
   // Sala de un enlace de invitación (`/#room=…`): abre "Unirse" con el nombre
   // puesto. Se olvida al entrar, para que salir de la sala no lo reabra.
   const [invitedRoom, setInvitedRoom] = useState(() => parseInviteHash(window.location.hash))
-  // Sala guardada de una visita anterior (leída UNA sola vez, al montar) — si
-  // existe, reintenta entrar sola antes de mostrar la pantalla de inicio, así
-  // una recarga no obliga a volver a teclear nombre + contraseña.
-  // 'checking' solo dura lo que tarda la respuesta del servidor.
-  // Si la invitación es a OTRA sala, no se reentra en la guardada.
+  // La sala que se abre sola (leída UNA vez, al montar): la de la invitación
+  // si ya está guardada; si no, la última usada. 'checking' solo dura lo que
+  // tarda la respuesta del servidor. Con un enlace compartido y varias salas,
+  // no se entra: hay que elegir dónde guardarlo.
+  const [chooseForLink] = useState(() => sharedLink !== null && getStoredRooms().length > 1)
   const [storedRoom] = useState(() => {
-    const stored = getStoredRoom()
-    return invitedRoom && stored?.name !== invitedRoom ? null : stored
+    if (invitedRoom) return getStoredRoom(invitedRoom)
+    return chooseForLink ? null : getLastRoom()
   })
   const [checkingStoredRoom, setCheckingStoredRoom] = useState(() => storedRoom !== null)
 
@@ -86,6 +86,7 @@ export default function App() {
       'access-granted': (payload) => {
         const p = payload as AccessGranted
         rememberRoom(storedRoom, p.session_token)
+        setInvitedRoom(null)
         setRoom(p.room)
         setInitialEvents(p.events)
         setInitialLists(p.lists)
@@ -95,7 +96,10 @@ export default function App() {
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {
-        if (isCredentialsRejection(details)) forgetRoom()
+        if (isCredentialsRejection(details)) {
+          forgetRoom(storedRoom.name)
+          clearQueue(storedRoom.name)
+        }
         setEntryNotice(typeof msg === 'string' ? msg : null)
         setCheckingStoredRoom(false)
       },
@@ -130,7 +134,9 @@ export default function App() {
       )}
       {!room ? (
         <RoomEntry
-          notice={entryNotice ?? (sharedLink ? 'Entra en tu sala para guardar el enlace que has compartido.' : null)}
+          notice={entryNotice ?? (!sharedLink ? null : chooseForLink
+            ? 'Elige la sala donde guardar el enlace que has compartido.'
+            : 'Entra en tu sala para guardar el enlace que has compartido.')}
           noticeTone={entryNotice ? 'error' : 'info'}
           invitedRoom={invitedRoom}
           onEnter={(r, ev, lists, listItems, notes, bookmarks) => {

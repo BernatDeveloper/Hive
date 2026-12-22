@@ -28,3 +28,36 @@ export function wasReplaced(current: RememberedRoom | null, stored: RememberedRo
   if (!current || !stored || current.name !== stored.name) return false
   return JSON.stringify(current) !== JSON.stringify(stored)
 }
+
+export interface SavedRooms {
+  rooms: RememberedRoom[]
+  last: string | null // la que se abre sola al arrancar
+}
+
+// `legacy` es la sala única que guardaban las versiones anteriores.
+export function parseSavedRooms(raw: string | null, legacy: string | null): SavedRooms {
+  if (raw === null) {
+    const room = parseRememberedRoom(legacy)
+    return { rooms: room ? [room] : [], last: room?.name ?? null }
+  }
+  try {
+    const parsed = JSON.parse(raw)
+    const rooms = (Array.isArray(parsed?.rooms) ? parsed.rooms : [])
+      .map((entry: unknown) => parseRememberedRoom(JSON.stringify(entry)))
+      .filter((room: RememberedRoom | null): room is RememberedRoom => room !== null)
+    const last = rooms.some((room: RememberedRoom) => room.name === parsed?.last) ? parsed.last : null
+    return { rooms, last }
+  } catch {
+    return { rooms: [], last: null }
+  }
+}
+
+export function upsertRoom(saved: SavedRooms, room: RememberedRoom): SavedRooms {
+  const known = saved.rooms.some(r => r.name === room.name)
+  const rooms = known ? saved.rooms.map(r => (r.name === room.name ? room : r)) : [...saved.rooms, room]
+  return { rooms, last: room.name }
+}
+
+export function removeRoom(saved: SavedRooms, name: string): SavedRooms {
+  return { rooms: saved.rooms.filter(r => r.name !== name), last: saved.last === name ? null : saved.last }
+}

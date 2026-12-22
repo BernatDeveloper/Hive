@@ -1,8 +1,8 @@
 import { io } from 'socket.io-client'
 import { getIdentity, getDeviceId } from '../features/identity/identity'
 import { getCurrentSubscription } from '../push'
-import { parseRememberedRoom, toRemembered, wasReplaced } from './session'
-import type { RememberedRoom } from './session'
+import { parseSavedRooms, upsertRoom, removeRoom, toRemembered, wasReplaced } from './session'
+import type { RememberedRoom, SavedRooms } from './session'
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001'
 
@@ -14,33 +14,42 @@ export const socket = io(SOCKET_URL, {
   reconnectionDelayMax: 5000,
 })
 
-const STORAGE_KEY = 'rememberedRoom'
+const STORAGE_KEY = 'rememberedRooms'
+const LEGACY_KEY = 'rememberedRoom' // una sola sala (versiones anteriores)
 
 let currentRoom: RememberedRoom | null = null
 
-// Guardada en localStorage (además de en memoria) para que una recarga de
-// página no obligue a volver a escribir nombre + contraseña — ver
-// `getStoredRoom()`, que App.tsx usa al arrancar para reentrar sola. Se guarda
-// el token de sesión, no la contraseña (ver session.ts).
-export function rememberRoom(sent: RememberedRoom, sessionToken?: string) {
-  currentRoom = toRemembered(sent, sessionToken)
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentRoom)) } catch { /* localStorage no disponible */ }
+// Salas guardadas en localStorage: permiten volver a entrar sin escribir la
+// contraseña. Se guarda el token de sesión, no la contraseña (ver session.ts).
+function loadRooms(): SavedRooms {
+  try {
+    return parseSavedRooms(localStorage.getItem(STORAGE_KEY), localStorage.getItem(LEGACY_KEY))
+  } catch {
+    return { rooms: [], last: null } // localStorage no disponible
+  }
 }
 
-export function forgetRoom() {
-  const name = currentRoom?.name
-  currentRoom = null
-  // Con varias pestañas, la guardada puede ser ya otra sala: esa no se toca.
-  if (name && getStoredRoom() && getStoredRoom()?.name !== name) return
-  try { localStorage.removeItem(STORAGE_KEY) } catch { /* localStorage no disponible */ }
+function saveRooms(saved: SavedRooms) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+    localStorage.removeItem(LEGACY_KEY)
+  } catch { /* localStorage no disponible */ }
+}
+
+export function rememberRoom(sent: RememberedRoom, sessionToken?: string) {
+  currentRoom = toRemembered(sent, sessionToken)
+  saveRooms(upsertRoom(loadRooms(), currentRoom))
+}
+
+export function forgetRoom(name: string) {
+  if (currentRoom?.name === name) currentRoom = null
+  saveRooms(removeRoom(loadRooms(), name))
 }
 
 // La versión guardada de la sala actual manda sobre la de memoria: otra pestaña
 // puede haber entrado de nuevo, lo que sustituye el token de este dispositivo.
 function latestCredentials(name: string): RememberedRoom | null {
-  const stored = getStoredRoom()
-  if (stored?.name === name) return stored
-  return currentRoom?.name === name ? currentRoom : null
+  return getStoredRoom(name) ?? (currentRoom?.name === name ? currentRoom : null)
 }
 
 // "Salir de la sala": además de olvidarla aquí, el servidor debe sacar este
@@ -49,11 +58,18 @@ function latestCredentials(name: string): RememberedRoom | null {
 export function leaveRoom(name: string) {
   const room = latestCredentials(name)
   const token = room && 'token' in room ? room.token : undefined
-  forgetRoom()
+  forgetRoom(name)
   // Con el endpoint, el servidor deja de avisar de esta sala a este dispositivo.
   getCurrentSubscription()
     .catch(() => null)
     .then(sub => socket.emit('leave-room', { name, token, pushEndpoint: sub?.endpoint }))
+}
+
+// "Cambiar de sala": el socket sale de ella, pero la sesión y los avisos se
+// conservan para volver cuando se quiera.
+export function switchRoom(name: string) {
+  currentRoom = null
+  socket.emit('leave-room', { name })
 }
 
 // Reintenta entrar en la sala de esta sesión (ver useRoomLost).
@@ -65,7 +81,7 @@ export function rejoinRoom() {
 
 // ¿Ha guardado otra pestaña credenciales más nuevas que las de esta?
 export function hasNewerCredentials(): boolean {
-  return wasReplaced(currentRoom, getStoredRoom())
+  return wasReplaced(currentRoom, currentRoom && getStoredRoom(currentRoom.name))
 }
 
 export type ChangePasswordResult = { ok: true } | { ok: false; error: string }
@@ -90,15 +106,19 @@ export async function changeRoomPassword(name: string, currentPassword: string, 
   return { ok: true }
 }
 
-// Lee la sala guardada SIN tocar `currentRoom` (el re-join automático en
-// 'connect', justo abajo, solo debe activarse tras un join explícito de esta
-// sesión vía rememberRoom — ver App.tsx para el reingreso en la carga inicial).
-export function getStoredRoom(): RememberedRoom | null {
-  try {
-    return parseRememberedRoom(localStorage.getItem(STORAGE_KEY))
-  } catch {
-    return null // localStorage no disponible
-  }
+// Leer lo guardado NO toca `currentRoom`: el re-join automático en 'connect'
+// solo debe activarse tras un join explícito de esta sesión (rememberRoom).
+export function getStoredRooms(): RememberedRoom[] {
+  return loadRooms().rooms
+}
+
+export function getStoredRoom(name: string): RememberedRoom | null {
+  return loadRooms().rooms.find(room => room.name === name) ?? null
+}
+
+export function getLastRoom(): RememberedRoom | null {
+  const { last } = loadRooms()
+  return last ? getStoredRoom(last) : null
 }
 
 // Payload de join-room: credenciales (token o contraseña) + identidad de

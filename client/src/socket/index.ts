@@ -1,4 +1,4 @@
-export { socket, rememberRoom, forgetRoom, leaveRoom, rejoinRoom, getStoredRoom, buildJoinPayload, hasNewerCredentials, changeRoomPassword } from './client'
+export { socket, rememberRoom, forgetRoom, leaveRoom, switchRoom, rejoinRoom, getStoredRoom, getStoredRooms, getLastRoom, buildJoinPayload, hasNewerCredentials, changeRoomPassword } from './client'
 export { emitWrite, emitWriteAck, holdWrites, clearQueue } from './queue'
 export { SocketProvider } from './SocketProvider'
 export { ConnectionBanner } from './ConnectionBanner'
