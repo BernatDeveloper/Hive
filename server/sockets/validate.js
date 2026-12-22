@@ -10,6 +10,7 @@ export const MAX = {
   id: 64,          // UUIDs generados en servidor (36); margen por si acaso
   roomName: 60,
   password: 200,
+  token: 100,      // sesión de sala (43 caracteres)
   eventTitle: 200,
   eventDescription: 4000,
   isoDate: 40,

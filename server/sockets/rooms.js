@@ -1,5 +1,5 @@
 import {
-  createRoom, verifyRoomAccess, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
+  createRoom, verifyRoomAccess, getRoom, createSession, useSession, deleteSession, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
   getEvents, getLists, getListItems, getNotes, getBookmarks,
 } from '../db/index.js'
 import { logger } from '../lib/logger.js'
@@ -9,7 +9,7 @@ import { LIMITS } from '../config/limits.js'
 import { ipOf } from '../http/ip.js'
 import { isAuthedFor, markAuthed, unmarkAuthed, broadcast } from './helpers.js'
 import { safeOn } from './handler.js'
-import { emitPresence, setPresence, leavePresence } from './presence.js'
+import { emitPresence, setPresence, leavePresence, safeDeviceId } from './presence.js'
 import { MAX, MIN_PASSWORD, str, isObject } from './validate.js'
 
 // Fuerza bruta: máx. 10 intentos de auth por IP y minuto.
@@ -24,6 +24,7 @@ const hashSlot = createConcurrencyLimiter({
   concurrency: LIMITS.passwordHashConcurrency,
   maxQueue: LIMITS.passwordHashQueue,
 })
+const SESSION_EXPIRED = 'Tu sesión en esta sala ya no es válida. Vuelve a entrar con la contraseña.'
 const BUSY = 'El servidor está muy ocupado. Inténtalo de nuevo en unos segundos.'
 
 const clientIp = socket => ipOf(socket.handshake.headers, socket.handshake.address).ip
@@ -78,38 +79,60 @@ export function registerRoomHandlers(io, socket) {
     socket.emit('room-created', { name })
   })
 
-  safeOn(socket, 'join-room', 'access-denied', 'No se pudo acceder a la sala', async ({ name, password, editor_name, editor_color, device_id }) => {
+  // Se entra con contraseña (y se recibe un token) o con el token de una vez
+  // anterior. `reason: 'credentials'` distingue un rechazo definitivo del
+  // límite de intentos y del "ocupado": solo entonces olvida el cliente la sala.
+  safeOn(socket, 'join-room', 'access-denied', 'No se pudo acceder a la sala', async ({ name, password, token, editor_name, editor_color, device_id }) => {
     if (tooManyAttempts(socket)) return socket.emit('access-denied', RATE_LIMITED)
-    if (!str(name, MAX.roomName) || !str(password, MAX.password)) return
-    const result = await inHashSlot(() => verifyRoomAccess(name, password))
-    if (result === null) return socket.emit('access-denied', BUSY)
-    if (!result.ok) {
-      // `reason` distingue esto del límite de intentos y del "ocupado": solo
-      // con credenciales no válidas debe el cliente olvidar la sala.
-      socket.emit('access-denied', result.error, { reason: 'credentials' })
-      return
+    if (!str(name, MAX.roomName)) return
+
+    let room
+    let sessionToken
+    if (str(token, MAX.token)) {
+      room = useSession(name, token) ? getRoom(name) : null
+      if (!room) return socket.emit('access-denied', SESSION_EXPIRED, { reason: 'credentials' })
+    } else {
+      if (!str(password, MAX.password)) return
+      const result = await inHashSlot(() => verifyRoomAccess(name, password))
+      if (result === null) return socket.emit('access-denied', BUSY)
+      if (!result.ok) return socket.emit('access-denied', result.error, { reason: 'credentials' })
+      room = result.room
+      // Un segundo join del mismo socket (React en desarrollo lo manda dos
+      // veces) reutiliza el token: sustituirlo dejaría al cliente con uno muerto.
+      // Sin `await` entre la consulta y el alta, dos joins a la vez no se cruzan.
+      socket.data.sessionTokens ??= new Map()
+      const issued = socket.data.sessionTokens.get(name)
+      sessionToken = issued && useSession(name, issued) ? issued : createSession(name, safeDeviceId(device_id))
+      socket.data.sessionTokens.set(name, sessionToken)
     }
+
     markAuthed(socket, name)
     setPresence(name, socket.id, editor_name, editor_color, device_id)
     socket.emit('access-granted', {
-      room: result.room,
+      room,
       events: getEvents(name),
       lists: getLists(name),
       listItems: getListItems(name),
       notes: getNotes(name),
       bookmarks: getBookmarks(name),
+      ...(sessionToken && { session_token: sessionToken }),
     })
     emitPresence(io, name) // el socket ya está en la room → cuenta correcta
   })
 
   // Salir de la sala sin cerrar la conexión: sin esto el socket seguía
-  // recibiendo sus difusiones al entrar en otra.
+  // recibiendo sus difusiones al entrar en otra. El token se borra aunque este
+  // socket no haya entrado (quien salió sin conexión lo envía al volver):
+  // tenerlo es la prueba de que la sesión es suya.
   safeOn(socket, 'leave-room', 'room-error', 'No se pudo salir de la sala', (payload, ack) => {
     const name = payload?.name
-    if (str(name, MAX.roomName) && isAuthedFor(socket, name)) {
-      unmarkAuthed(socket, name)
-      leavePresence(name, socket.id)
-      emitPresence(io, name)
+    if (str(name, MAX.roomName)) {
+      if (str(payload.token, MAX.token)) deleteSession(name, payload.token)
+      if (isAuthedFor(socket, name)) {
+        unmarkAuthed(socket, name)
+        leavePresence(name, socket.id)
+        emitPresence(io, name)
+      }
     }
     if (typeof ack === 'function') ack()
   })

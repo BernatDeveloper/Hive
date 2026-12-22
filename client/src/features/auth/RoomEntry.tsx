@@ -26,6 +26,7 @@ interface AccessGranted {
   listItems: ListItem[]
   notes: Note[]
   bookmarks: Bookmark[]
+  session_token?: string
 }
 
 export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: Props) {
@@ -66,7 +67,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
   }
 
   function enter(name: string, password: string, payload: AccessGranted) {
-    rememberRoom(name, password)
+    rememberRoom({ name, password }, payload.session_token)
     onEnter(payload.room, payload.events, payload.lists, payload.listItems, payload.notes, payload.bookmarks)
   }
 
@@ -81,7 +82,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
           'access-granted': (payload) => enter(name, password, payload as AccessGranted),
           'access-denied': (msg) => fail(msg as string),
         }, fail)
-        socket.emit('join-room', buildJoinPayload(name, password))
+        socket.emit('join-room', buildJoinPayload({ name, password }))
       },
       'room-error': (msg) => fail(msg as string),
     }, fail)
@@ -102,7 +103,7 @@ export default function RoomEntry({ onEnter, notice, noticeTone, invitedRoom }: 
         fail(msg as string)
       },
     }, fail)
-    socket.emit('join-room', buildJoinPayload(name, password))
+    socket.emit('join-room', buildJoinPayload({ name, password }))
   }
 
   if (mode === 'home') {

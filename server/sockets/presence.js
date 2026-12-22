@@ -16,6 +16,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 // Id aleatorio por dispositivo (client: getDeviceId). Opcional: un cliente
 // sin él sigue teniendo presencia en vivo, solo que no queda como miembro.
 const DEVICE_ID = /^[A-Za-z0-9_-]{8,64}$/
+export const safeDeviceId = id => (typeof id === 'string' && DEVICE_ID.test(id) ? id : null)
 const MAX_NAME = 40
 const DEFAULT_NAME = 'Invitado'
 const DEFAULT_COLOR = '#0071e3'
@@ -33,10 +34,10 @@ function sanitizeIdentity(name, color) {
 
 export function setPresence(room, socketId, name, color, deviceId) {
   const identity = sanitizeIdentity(name, color)
-  const safeDeviceId = typeof deviceId === 'string' && DEVICE_ID.test(deviceId) ? deviceId : null
+  const id = safeDeviceId(deviceId)
   if (!presenceByRoom.has(room)) presenceByRoom.set(room, new Map())
-  presenceByRoom.get(room).set(socketId, { ...identity, deviceId: safeDeviceId })
-  if (safeDeviceId) upsertRoomMember(room, safeDeviceId, identity.name, identity.color)
+  presenceByRoom.get(room).set(socketId, { ...identity, deviceId: id })
+  if (id) upsertRoomMember(room, id, identity.name, identity.color)
 }
 
 function removePresence(room, socketId) {

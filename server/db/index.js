@@ -18,6 +18,7 @@ export function closeDb() {
 }
 
 export * from './rooms.js'
+export * from './sessions.js'
 export * from './events.js'
 export * from './lists.js'
 export * from './notes.js'
