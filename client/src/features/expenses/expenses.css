@@ -1,7 +1,7 @@
 .expenses { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 
 /* Barra, avisos y lista comparten una columna centrada de 760 px. */
-.expenses-bar, .expenses-error, .expenses-scroll {
+.expenses-bar, .expenses-views, .expenses-error, .expenses-scroll {
   padding-left: max(1rem, calc((100% - 760px) / 2));
   padding-right: max(1rem, calc((100% - 760px) / 2));
 }
@@ -25,6 +25,22 @@
 .expense-row-title { font-size: 0.9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-row-detail { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expense-row-amount { font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── Vistas y saldos ── */
+.expenses-views { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.expenses-views button { padding: 0.4rem 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.expenses-views button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--primary); }
+
+.expense-balance, .expense-transfer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 0.9rem; }
+.expense-balance-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.expense-balance-value { font-variant-numeric: tabular-nums; color: var(--muted); }
+.expense-balance-value.is-positive { color: var(--success); }
+.expense-balance-value.is-negative { color: var(--danger); }
+.expense-transfer-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.expense-transfer-actions { display: flex; gap: 0.25rem; margin-left: auto; }
+.expense-transfer button { padding: 0.45rem 0.8rem; font-size: 0.8rem; margin-left: auto; }
+.expense-transfer-actions button { margin-left: 0; }
+.expense-settled { font-size: 0.8rem; color: var(--muted); margin-top: 0.6rem; }
 
 /* ── Formulario y personas ── */
 .expense-modal-meta { font-size: 0.8rem; color: var(--muted); margin-top: -0.5rem; }

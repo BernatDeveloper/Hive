@@ -11,6 +11,7 @@ export interface ExpenseData {
 // Lo que manda el formulario. Con `equal` van `participants` (las partes las
 // calcula el servidor); con `exact`, las `shares`.
 export interface ExpenseInput {
+  kind?: Expense['kind']   // sin él es un gasto
   description: string
   amount_cents: number
   paid_by: string

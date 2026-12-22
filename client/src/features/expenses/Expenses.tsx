@@ -3,7 +3,10 @@ import './expenses.css'
 import type { Expense, ExpensePerson } from '../../types'
 import ExpenseModal from './ExpenseModal'
 import PeopleModal from './PeopleModal'
+import PaymentModal from './PaymentModal'
+import Balances from './Balances'
 import { formatCents } from './money'
+import { formatLocalDate } from '../calendar/dateUtils'
 import type { ExpenseInput, SaveResult } from './useExpenses'
 
 interface Props {
@@ -33,6 +36,7 @@ function writePayer(room: string, id: string) {
 export default function Expenses({ room, expenses, people, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
   const [showPeople, setShowPeople] = useState(false)
+  const [view, setView] = useState<'list' | 'balances'>('list')
   const hasPeople = people.some(p => !p.archived)
   const nameOf = (id: string) => people.find(p => p.id === id)?.name ?? '—'
 
@@ -59,6 +63,13 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
         </button>
       </div>
 
+      {hasPeople && (
+        <div className="expenses-views" role="group" aria-label="Vista">
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>Gastos</button>
+          <button type="button" aria-pressed={view === 'balances'} onClick={() => setView('balances')}>Saldos</button>
+        </div>
+      )}
+
       {error && (
         <div className="expenses-error" role="alert">
           <span>{error}</span>
@@ -73,11 +84,22 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
             <button type="button" className="btn-primary" onClick={() => setShowPeople(true)}>Añadir personas</button>
           </div>
         )}
-        {hasPeople && expenses.length === 0 && (
+        {view === 'balances' && (
+          <Balances
+            expenses={expenses}
+            people={people}
+            onSettle={({ from, to, cents }) => onCreate({
+              kind: 'payment', description: '', amount_cents: cents, paid_by: from,
+              date: formatLocalDate(new Date()), split_mode: 'exact', shares: [{ person_id: to, share_cents: cents }],
+            })}
+          />
+        )}
+
+        {view === 'list' && hasPeople && expenses.length === 0 && (
           <div className="expenses-empty"><p>Todavía no hay gastos.</p></div>
         )}
 
-        {days.map(day => (
+        {view === 'list' && days.map(day => (
           <section key={day.date}>
             <h4 className="expenses-day">{dayLabel.format(new Date(`${day.date}T00:00:00Z`))}</h4>
             <ul className="expenses-list">
@@ -116,17 +138,13 @@ export default function Expenses({ room, expenses, people, error, onClearError, 
         />
       )}
 
-      {/* Los pagos para saldar (fase 3) no se editan: solo se pueden borrar. */}
+      {/* Los pagos para saldar no se editan: solo se pueden borrar. */}
       {open && open !== 'new' && open.kind === 'payment' && (
-        <div className="modal-overlay" onClick={() => setOpen(null)}>
-          <div className="modal" role="dialog" aria-label="Pago" onClick={e => e.stopPropagation()}>
-            <h3>{nameOf(open.paid_by)} pagó {formatCents(open.amount_cents)} a {nameOf(open.shares[0]?.person_id)}</h3>
-            <div className="modal-actions">
-              <button type="button" className="btn-danger" onClick={() => { onDelete(open.id); setOpen(null) }}>Eliminar</button>
-              <button type="button" className="btn-ghost" onClick={() => setOpen(null)}>Cerrar</button>
-            </div>
-          </div>
-        </div>
+        <PaymentModal
+          title={`${nameOf(open.paid_by)} pagó ${formatCents(open.amount_cents)} a ${nameOf(open.shares[0]?.person_id)}`}
+          onDelete={() => { onDelete(open.id); setOpen(null) }}
+          onClose={() => setOpen(null)}
+        />
       )}
 
       {showPeople && (
