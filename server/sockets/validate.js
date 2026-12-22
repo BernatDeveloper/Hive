@@ -18,6 +18,10 @@ export const MAX = {
   listItemText: 1000,
   noteTitle: 200,
   noteBody: 100_000,
+  expensePersonName: 40,
+  expenseDescription: 200,
+  expenseCents: 1_000_000_000, // 10 millones de euros
+  expenseShares: 100,
   bookmarkUrl: 2048,
   bookmarkTitle: 200,
   bookmarkDescription: 2000,

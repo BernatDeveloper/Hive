@@ -7,7 +7,7 @@ import { LIMITS } from '../config/limits.js'
 
 // Lista cerrada: el nombre de tabla se interpola en el SQL, así que solo vale
 // lo que está aquí (todas estas tablas tienen columna `room`).
-const KINDS = new Set(['event', 'list', 'list_item', 'note', 'bookmark', 'push_subscription'])
+const KINDS = new Set(['event', 'list', 'list_item', 'note', 'bookmark', 'push_subscription', 'expense', 'expense_person'])
 
 export function countInRoom(kind, room) {
   if (!KINDS.has(kind)) throw new Error(`cuota desconocida: ${kind}`)

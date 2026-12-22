@@ -52,6 +52,8 @@ export const LIMITS = {
     note: 1_000,
     bookmark: 5_000,
     push_subscription: 100,
+    expense: 10_000,
+    expense_person: 100,
   },
 
   // ─── HTTP ───

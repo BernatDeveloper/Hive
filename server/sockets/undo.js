@@ -1,5 +1,6 @@
 import {
   restoreEvents, restoreList, restoreListItem, restoreNote, restoreBookmark, restoreBookmarkTags, setListAttribution,
+  restoreExpense,
 } from '../db/index.js'
 import { pop } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -44,6 +45,8 @@ export function registerUndoHandlers(io, socket) {
       broadcast(io, room, 'bookmark-created', restoreBookmark(entry.bookmark))
     } else if (entry.kind === 'bookmark-tags') {
       broadcast(io, room, 'bookmarks-updated', { bookmarks: restoreBookmarkTags(entry.previous) })
+    } else if (entry.kind === 'expense') {
+      broadcast(io, room, 'expense-created', restoreExpense(entry.expense))
     }
 
     ack?.({ ok: true })
