@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import '../../shared/modal.css'
 import './globalSearch.css'
+import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import type { Bookmark, Event, List, ListItem, Note } from '../../types'
 import { searchAll } from './search'
 import type { SearchResult } from './search'
@@ -46,6 +47,7 @@ function ResultGroup({ label, results, onSelect }: { label: string; results: Sea
 export default function GlobalSearch({ events, notes, lists, listItems, bookmarks, onOpenEvent, onOpenNote, onOpenList, onOpenBookmark, onClose }: Props) {
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const sheetRef = useSwipeToDismiss(onClose)
 
   useEffect(() => { inputRef.current?.focus() }, [])
 
@@ -65,7 +67,7 @@ export default function GlobalSearch({ events, notes, lists, listItems, bookmark
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="global-search" onClick={e => e.stopPropagation()}>
+      <div className="global-search" ref={sheetRef} onClick={e => e.stopPropagation()}>
         <div className="global-search-input-wrap">
           <IconSearch />
           <input

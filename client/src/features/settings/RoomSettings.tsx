@@ -81,7 +81,7 @@ const TIMEZONES: string[] = (() => {
 const TIMEZONE_OPTIONS = TIMEZONES.map(tz => ({ value: tz, label: tz }))
 
 export default function RoomSettings({ room, events, onClose, onLeave }: Props) {
-  const swipe = useSwipeToDismiss(onClose)
+  const sheetRef = useSwipeToDismiss(onClose)
   const [colors, setColors] = useState({
     primary_color: room.primary_color ?? PRESETS.light.primary_color,
     background_color: room.background_color ?? PRESETS.light.background_color,
@@ -161,8 +161,8 @@ export default function RoomSettings({ room, events, onClose, onLeave }: Props) 
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal settings-modal" style={swipe.style} onClick={e => e.stopPropagation()}>
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+      <div className="modal settings-modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>Ajustes de sala — {room.name}</h3>
 

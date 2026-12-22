@@ -12,7 +12,7 @@ interface Props {
 }
 
 export default function InviteDialog({ room, onClose }: Props) {
-  const swipe = useSwipeToDismiss(onClose)
+  const sheetRef = useSwipeToDismiss(onClose)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const link = buildInviteLink(window.location.origin, room)
   const qr = useMemo(() => qrPath(link), [link])
@@ -41,12 +41,12 @@ export default function InviteDialog({ room, onClose }: Props) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal"
-        style={swipe.style}
+        ref={sheetRef}
         role="dialog"
         aria-label="Invitar a la sala"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>Invitar a la sala</h3>
 

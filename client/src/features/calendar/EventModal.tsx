@@ -93,7 +93,7 @@ function DateField({ type, value, onChange }: { type: 'date' | 'month'; value: s
 export default function EventModal({ event, start, end, onSave, onDelete, onClose }: Props) {
   const isEdit = !!event?.id
   const isSeries = !!event?.recurrence_id
-  const swipe = useSwipeToDismiss(onClose)
+  const sheetRef = useSwipeToDismiss(onClose)
 
   const [title, setTitle] = useState(event?.title ?? '')
   // Solo se activan al intentar guardar sin arreglar el problema — se
@@ -201,8 +201,8 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" style={swipe.style} onClick={e => e.stopPropagation()}>
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+      <div className="modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>{isEdit ? 'Editar evento' : 'Nuevo evento'}</h3>
 
