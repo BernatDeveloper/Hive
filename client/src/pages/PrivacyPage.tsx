@@ -59,8 +59,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>La sesión de cada dispositivo:</strong> al entrar, el servidor crea una clave aleatoria y guarda
-            solo su huella (no la clave), con la fecha de creación y de último uso. Se borra al salir de la sala o
-            cuando se elimina la sala.
+            solo su huella (no la clave), con la fecha de creación y de último uso. Se borra al salir de la sala, al
+            cambiar la contraseña o cuando se elimina la sala.
           </li>
           <li>
             <strong>Un identificador de dispositivo:</strong> un código aleatorio que genera tu navegador. Sirve para

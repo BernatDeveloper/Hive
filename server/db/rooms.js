@@ -44,7 +44,27 @@ export async function verifyRoomAccess(name, password) {
   if (!(await verifyPassword(password, room.password_hash))) {
     return { ok: false, error: BAD_CREDENTIALS }
   }
-  return { ok: true, room: toPublicRoom(room) }
+  return { ok: true, room: toPublicRoom(room), passwordHash: room.password_hash }
+}
+
+// ¿Sigue siendo `hash` el de la sala? scrypt tarda, y entre verificar una
+// contraseña y usar el resultado alguien ha podido cambiarla.
+export function hasPasswordHash(name, hash) {
+  return !!db.prepare('SELECT 1 FROM room WHERE name = ? AND password_hash = ?').get(name, hash)
+}
+
+// Cambia la contraseña y anula todo lo que se concedió con la anterior:
+// sesiones y avisos push. Solo si el hash sigue siendo el que se verificó
+// (dos cambios a la vez no se pisan).
+export function replacePasswordHash(name, oldHash, newHash) {
+  return db.transaction(() => {
+    const info = db.prepare('UPDATE room SET password_hash = ? WHERE name = ? AND password_hash = ?')
+      .run(newHash, name, oldHash)
+    if (info.changes === 0) return false
+    db.prepare('DELETE FROM room_session WHERE room = ?').run(name)
+    db.prepare('DELETE FROM push_subscription WHERE room = ?').run(name)
+    return true
+  })()
 }
 
 // La sala tal como la recibe el cliente (sin el hash). null si no existe.

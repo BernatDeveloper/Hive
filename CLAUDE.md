@@ -81,7 +81,7 @@ nueva ya nace con la columna desde `createSchema()` así que no hace nada.
 | device_id | TEXT | nullable; una entrada con contraseña desde el mismo dispositivo sustituye la anterior |
 | created_at / last_used_at | TEXT | ISO |
 
-- Sesiones por dispositivo (`db/sessions.js`), para no guardar la contraseña en el navegador. **Sin caducidad a propósito** (no hay recuperación de contraseña): duran hasta "Salir de la sala" o hasta que se borra la sala. Cuando exista el cambio de contraseña deberá borrarlas (plan en el proyecto: `claude/PLAN-CONTRASENA.md`)
+- Sesiones por dispositivo (`db/sessions.js`), para no guardar la contraseña en el navegador. **Sin caducidad a propósito** (no hay recuperación de contraseña): duran hasta "Salir de la sala", un cambio de contraseña o el borrado de la sala
 
 ### Tabla `room_style`
 | column | type | notes |
@@ -185,6 +185,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 |--------------|---------|-----------------|
 | `create-room` | `{ name, password, timezone? }` | `room-created` / `room-error`. `timezone` = `Intl.DateTimeFormat().resolvedOptions().timeZone` del creador; si falta o es inválida, `'Europe/Madrid'` |
 | `join-room` | `{ name, password, ... }` o `{ name, token, ... }`, más `editor_name?`, `editor_color?`, `device_id?` | `access-granted` / `access-denied`. Entrando **con contraseña**, `access-granted` incluye `session_token` (dos joins seguidos del mismo socket devuelven el mismo); con `token` no hay scrypt ni token nuevo, y un token no válido se rechaza con `{ reason: 'credentials' }`. `editor_name`/`editor_color` = identidad de dispositivo (Fase 9), usada para la presencia de este socket en la sala; ausente o inválida → `'Invitado'` / un hex por defecto. `device_id` (formato `[A-Za-z0-9_-]{8,64}`) lo da de alta/actualiza en `room_member`. El cliente siempre arma este payload con `buildJoinPayload` (`socket/client.ts`) |
+| `change-room-password` | `{ name, currentPassword, newPassword, device_id? }` | **ack** `{ ok: true, session_token }` o `{ ok: false, error }` (mensaje en español). Exige haber entrado en la sala **y** la contraseña actual; nueva de ≥8 y distinta; cuenta en el límite de intentos de acceso. Borra todas las sesiones y suscripciones push de la sala (también las de quien la cambia, que recibe un token nuevo y debe volver a suscribirse) y expulsa a los demás sockets (`access-revoked` `{ name }`, sin difusiones ni escritura). Un `join-room` que verificaba la contraseña antigua mientras tanto se rechaza. **El cliente aún no lo usa** (falta la interfaz: fase 3 de `claude/PLAN-CONTRASENA.md`) |
 | `leave-room` | `{ name, token? }` | ack sin datos. Borra la sesión de ese `token` (aunque el socket no haya entrado: quien salió sin conexión lo envía al volver). Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
 | `update-room-style` | `{ name, styles }` | `style-updated` (room broadcast) |
 | `update-room-timezone` | `{ name, timezone }` | `room-timezone-updated` (`{ name, timezone }`, room broadcast). Evento propio, no mezclado con `update-room-style` |
@@ -591,7 +592,7 @@ db/
   migrations.test.js  unit: crea a mano la tabla `note` con el esquema ANTERIOR (sin la columna nueva, simulando una hive.db real de antes de este cambio) y comprueba que runMigrations() la añade con un valor por defecto sano; idempotencia
   quotas.js           countInRoom / hasRoomFor (lista cerrada de tablas), countRooms, countItemsInList
   index.js            initDb() = createSchema + runMigrations; closeDb() = wal_checkpoint(TRUNCATE) + db.close(); barrel de las queries
-  rooms.js / sessions.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/getRoom/updateRoomTimezone; sessions.js: createSession/useSession/deleteSession; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
+  rooms.js / sessions.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/getRoom/replacePasswordHash/updateRoomTimezone; sessions.js: createSession/useSession/deleteSession; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
 auth/
   password.js         hashPassword / verifyPassword (scrypt)
 services/
@@ -629,6 +630,7 @@ test/
   hardening.test.js   mismo mensaje para sala inexistente y contraseña incorrecta, salas por IP y hora (nombre cogido no gasta), tope global, cuotas de notas/eventos (serie entera)/listas e ítems (clonación)/marcadores/push, create-event por minuto
   http-security.test.js  cabeceras, sin x-powered-by, 404 y errores en JSON sin traza, 413, 429 con Retry-After, origen ajeno sin cabeceras CORS
   handlers.test.js    integración socket: create/join-room, auth por sala, CRUD de eventos, serie, payload inválido, rate limit (también que falsear la primera entrada de X-Forwarded-For no lo salta)
+  change-password.test.js  cambio de contraseña: credenciales viejas fuera, expulsión de los demás, push borrado, validaciones, límite de intentos y carrera con join-room
   sessions.test.js    tokens de sesión: entrar con token, solo el hash en DB, token ajeno o inventado, sustitución por dispositivo, doble join, leave-room, cascada
   notes.test.js       concurrencia optimista de notas: ok / conflict / dos editores / LWW sin updated_at / not-found
   series.test.js      alcances de edición/borrado de series: single / future / all + compat sin scope
