@@ -4,7 +4,7 @@ import './room-settings.css'
 import { emitWrite } from '../../socket'
 import { subscribeToPush, getCurrentSubscription } from '../../push'
 import { currentPushSupport, registerRoomPush, sendTestPush, syncRoomPush } from '../push/roomPush'
-import { setPushWanted } from '../push/pushState'
+import { setPushOff } from '../push/pushState'
 import type { Event, Room } from '../../types'
 import {
   getIdentity, getRoomOverride, setGlobalIdentity, setRoomOverride, clearRoomOverride,
@@ -184,7 +184,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
     setPushMessage(null)
     try {
       if (pushEnabled) {
-        setPushWanted(room.name, false)
+        setPushOff(room.name, true)
         const sub = await getCurrentSubscription()
         // La suscripción del navegador se conserva: la comparten las demás salas.
         if (sub) emitWrite('unsubscribe-push', { room: room.name, endpoint: sub.endpoint })
@@ -192,7 +192,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
       } else {
         const sub = await subscribeToPush()
         const registered = sub !== null && await registerRoomPush(room.name, sub)
-        if (registered) setPushWanted(room.name, true)
+        if (registered) setPushOff(room.name, false)
         setPushEnabled(registered)
         setPushDenied(Notification.permission === 'denied')
         if (!registered && Notification.permission === 'granted') {

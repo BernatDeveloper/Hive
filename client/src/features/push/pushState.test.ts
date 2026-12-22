@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
-import { pushSupport, wantsPush, setPushWanted } from './pushState'
+import { pushSupport, setPushOff, dismissPushPrompt, pushDefault } from './pushState'
 
 const env = { hasApis: true, ios: false, standalone: false }
 
@@ -18,18 +18,33 @@ describe('pushSupport', () => {
   })
 })
 
-describe('salas con avisos pedidos', () => {
+describe('avisos por defecto', () => {
   beforeEach(() => localStorage.clear())
-  it('recuerda y olvida por sala', () => {
-    setPushWanted('a', true)
-    setPushWanted('b', true)
-    setPushWanted('a', true)
-    expect([wantsPush('a'), wantsPush('b'), wantsPush('c')]).toEqual([true, true, false])
-    setPushWanted('a', false)
-    expect([wantsPush('a'), wantsPush('b')]).toEqual([false, true])
+  const base = { support: 'ok' as const, permission: 'default' as const }
+
+  it('sin permiso todavía, pregunta', () => {
+    expect(pushDefault('a', base)).toBe('ask')
+  })
+  it('con el permiso ya dado, activa sin preguntar', () => {
+    expect(pushDefault('a', { ...base, permission: 'granted' })).toBe('enable')
+  })
+  it('respeta la sala en la que se apagaron, hasta que se vuelvan a activar', () => {
+    const granted = { ...base, permission: 'granted' as const }
+    setPushOff('a', true)
+    expect([pushDefault('a', granted), pushDefault('b', granted)]).toEqual(['none', 'enable'])
+    setPushOff('a', false)
+    expect(pushDefault('a', granted)).toBe('enable')
   })
   it('aguanta un dato corrupto', () => {
-    localStorage.setItem('pushRooms', '{mal')
-    expect(wantsPush('a')).toBe(false)
+    localStorage.setItem('pushOffRooms', '{mal')
+    expect(pushDefault('a', { ...base, permission: 'granted' })).toBe('enable')
+  })
+  it('tras «Ahora no» no vuelve a preguntar en ninguna sala', () => {
+    dismissPushPrompt()
+    expect(pushDefault('b', base)).toBe('none')
+  })
+  it('bloqueados o sin soporte, nada', () => {
+    expect(pushDefault('a', { ...base, permission: 'denied' })).toBe('none')
+    expect(pushDefault('a', { support: 'ios-needs-install', permission: 'default' })).toBe('none')
   })
 })

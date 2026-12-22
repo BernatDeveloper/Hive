@@ -1,7 +1,7 @@
 import { socket } from '../../socket'
 import { subscribeToPush, getCurrentSubscription } from '../../push'
 import { isIOS } from '../../shared/installPrompt'
-import { pushSupport, wantsPush, setPushWanted } from './pushState'
+import { pushSupport, pushDefault, setPushOff } from './pushState'
 
 export function currentPushSupport() {
   return pushSupport({
@@ -25,21 +25,30 @@ export async function registerRoomPush(room: string, sub: PushSubscription): Pro
   return (await serverStatus(room, sub.endpoint)) === true
 }
 
-// Al entrar en una sala (y al reconectar): repara el registro sin preguntar
-// nada. Devuelve si la sala avisa a este dispositivo.
-export async function syncRoomPush(room: string): Promise<boolean> {
-  if (currentPushSupport() !== 'ok' || Notification.permission !== 'granted') return false
-  let sub = await getCurrentSubscription()
-  if (wantsPush(room)) {
-    // Con el permiso ya dado no se vuelve a preguntar.
-    sub ??= await subscribeToPush().catch(() => null)
-    return sub ? registerRoomPush(room, sub) : false
+// Qué toca hacer en esta sala con este dispositivo (ver pushDefault).
+export function roomPushDefault(room: string) {
+  const support = currentPushSupport()
+  return pushDefault(room, { support, permission: support === 'ok' ? Notification.permission : 'default' })
+}
+
+// Pide el permiso (tiene que llamarse desde un toque) y registra la sala.
+export async function enableRoomPush(room: string): Promise<'on' | 'refused' | 'failed'> {
+  try {
+    const sub = await subscribeToPush()
+    if (!sub) return Notification.permission === 'granted' ? 'failed' : 'refused'
+    setPushOff(room, false)
+    return await registerRoomPush(room, sub) ? 'on' : 'failed'
+  } catch (err) {
+    console.error('[push] enable', err)
+    return 'failed'
   }
-  if (!sub) return false
-  // Activados antes de que se guardara la preferencia: se adopta lo que hay.
-  const subscribed = (await serverStatus(room, sub.endpoint)) === true
-  if (subscribed) setPushWanted(room, true)
-  return subscribed
+}
+
+// Al entrar en una sala (y al reconectar): con el permiso ya dado, activa o
+// repara el registro sin preguntar nada. Devuelve si la sala avisa.
+export async function syncRoomPush(room: string): Promise<boolean> {
+  if (roomPushDefault(room) !== 'enable') return false
+  return await enableRoomPush(room) === 'on'
 }
 
 export function sendTestPush(room: string): Promise<{ ok: boolean; error?: string }> {

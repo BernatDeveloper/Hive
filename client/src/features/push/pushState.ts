@@ -13,28 +13,44 @@ export function pushSupport({ hasApis, ios, standalone }: Environment): PushSupp
   return ios && !standalone ? 'ios-needs-install' : 'unsupported'
 }
 
-// Salas en las que la persona ha pedido avisos en este dispositivo. Sirve para
-// volver a registrarlo si el navegador renueva la suscripción o el servidor la
-// borra por caducada.
-const KEY = 'pushRooms'
+// Los avisos van activados por defecto, así que solo se recuerda lo contrario:
+// las salas en las que se han apagado a propósito.
+const OFF = 'pushOffRooms'
+// «Ahora no» vale para todo el dispositivo: no se insiste sala por sala.
+const DISMISSED = 'pushPromptDismissed'
 
-function load(): string[] {
+function offRooms(): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const parsed = JSON.parse(localStorage.getItem(OFF) ?? '[]')
     return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string') : []
   } catch {
     return []
   }
 }
 
-export function wantsPush(room: string): boolean {
-  return load().includes(room)
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch { /* localStorage no disponible */ }
 }
 
-export function setPushWanted(room: string, wanted: boolean) {
-  const rooms = load().filter(r => r !== room)
-  if (wanted) rooms.push(room)
-  try {
-    localStorage.setItem(KEY, JSON.stringify(rooms))
-  } catch { /* localStorage no disponible */ }
+export function setPushOff(room: string, off: boolean) {
+  const rooms = offRooms().filter(r => r !== room)
+  if (off) rooms.push(room)
+  store(OFF, JSON.stringify(rooms))
+}
+
+export function dismissPushPrompt() {
+  store(DISMISSED, '1')
+}
+
+// Qué hacer al entrar en una sala. Los avisos van activados por defecto, pero
+// el permiso solo lo puede dar la persona: sin él, se le pregunta.
+export function pushDefault(
+  room: string,
+  { support, permission }: { support: PushSupport; permission: NotificationPermission },
+): 'enable' | 'ask' | 'none' {
+  if (support !== 'ok' || permission === 'denied' || offRooms().includes(room)) return 'none'
+  if (permission === 'granted') return 'enable'
+  return localStorage.getItem(DISMISSED) ? 'none' : 'ask'
 }
