@@ -216,9 +216,9 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `update-identity` | `{ name, identity: { name, color } }` | `presence` (room broadcast, mismo formato que `get-presence`). Refresca en vivo el nombre/color de este socket en la sala (MEJORAS-3) y, si entró con `device_id`, su fila de `room_member` — no toca `last_editor_*` de eventos/notas (esos son históricos a propósito) |
 | `push-status` | `{ room, endpoint }` | **ack** `{ subscribed }`: si esta sala avisa a ese dispositivo (el interruptor de Ajustes lo consulta: la suscripción del navegador sola no lo dice) |
 | `subscribe-push` / `unsubscribe-push` | `{ room, subscription }` / `{ room?, endpoint }` (sin `room`, cliente antiguo: borra la de todas las salas) | `push-subscribed` / `push-unsubscribed` / `push-error` |
-| — | — | `import-events` | `{ room, importId, events, editor_name?, editor_color? }` (máx. 200 por mensaje, 60/min) | **ack** `{ ok, added, skipped }` o `{ ok: false, error }`; difunde `events-created`. Ver "Importar calendario" |
+| `import-events` | `{ room, importId, events, editor_name?, editor_color? }` (máx. 200 por mensaje, 60/min) | **ack** `{ ok, added, skipped }` o `{ ok: false, error }`; difunde `events-created`. Ver "Importar calendario" |
 | `undo-import` | `{ room, importId }` | **ack** `{ ok, removed }`; difunde `events-deleted`. Sin caducidad |
-| `rate-limited` (servidor → emisor, sin payload): se han descartado mensajes suyos por ir demasiado rápido (ver "Protección frente a abuso"); como mucho uno por segundo. Las cuotas y límites de acciones caras responden por el evento de error de su módulo (`event-error`, `list-error`, `note-error`, `bookmark-error`, `push-error`, `room-error`) con `{ message }` en español |
+| — | — | `rate-limited` (servidor → emisor, sin payload): se han descartado mensajes suyos por ir demasiado rápido (ver "Protección frente a abuso"); como mucho uno por segundo. Las cuotas y límites de acciones caras responden por el evento de error de su módulo (`event-error`, `list-error`, `note-error`, `bookmark-error`, `push-error`, `room-error`) con `{ message }` en español |
 
 Además, el servidor difunde `presence` (`{ people: { name, color, online, last_seen_at }[] }`
 — todos los miembros, conectados primero) a la sala al entrar/salir cualquier
