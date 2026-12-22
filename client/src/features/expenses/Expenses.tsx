@@ -5,6 +5,7 @@ import ExpenseModal from './ExpenseModal'
 import PeopleModal from './PeopleModal'
 import PaymentModal from './PaymentModal'
 import Balances from './Balances'
+import Summary from './Summary'
 import AccountList from './AccountList'
 import AccountModal from './AccountModal'
 import { lockedPeople, summarizeAccount } from './accounts'
@@ -44,7 +45,7 @@ function writePayer(room: string, id: string) {
 export default function Expenses({ room, expenses: allExpenses, people: allPeople, accounts, roomMembers, onCreateAccount, onUpdateAccount, onDeleteAccount, error, onClearError, onCreate, onUpdate, onDelete, onAddPerson, onUpdatePerson }: Props) {
   const [open, setOpen] = useState<Expense | 'new' | null>(null)
   const [showPeople, setShowPeople] = useState(false)
-  const [view, setView] = useState<'list' | 'balances'>('list')
+  const [view, setView] = useState<'list' | 'balances' | 'summary'>('list')
   const [accountId, setAccountId] = useState<string | null>(null)
   const [editingAccount, setEditingAccount] = useState<ExpenseAccount | 'new' | null>(null)
 
@@ -120,6 +121,13 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
         <div className="expenses-views" role="group" aria-label="Vista">
           <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>Gastos</button>
           <button type="button" aria-pressed={view === 'balances'} onClick={() => setView('balances')}>Saldos</button>
+          <button type="button" aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumen</button>
+        </div>
+      )}
+      {inList && (allExpenses.length > 0 || view === 'summary') && (
+        <div className="expenses-views" role="group" aria-label="Vista">
+          <button type="button" aria-pressed={view !== 'summary'} onClick={() => setView('list')}>Cuentas</button>
+          <button type="button" aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumen</button>
         </div>
       )}
 
@@ -131,7 +139,7 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
       )}
 
       <div className="expenses-scroll">
-        {inList && (
+        {inList && view !== 'summary' && (
           <AccountList
             accounts={accounts}
             expenses={allExpenses}
@@ -145,6 +153,10 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
             <p>Para apuntar gastos, añade primero a las personas entre las que se reparten.</p>
             <button type="button" className="btn-primary" onClick={() => setShowPeople(true)}>Añadir personas</button>
           </div>
+        )}
+        {view === 'summary' && (inList || hasPeople) && (
+          // En la lista de cuentas suma todas; dentro de una, solo la suya.
+          <Summary key={accountId ?? 'all'} expenses={expenses} people={people} />
         )}
         {!inList && view === 'balances' && (
           <Balances
