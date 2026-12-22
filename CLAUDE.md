@@ -695,6 +695,7 @@ test/
   puede actuar sobre ella (rechazo silencioso). `update-room-style` lo comprueba a
   mano (su clave de sala es `name`). `unsubscribe-push` exige solo estar autenticado
   en alguna sala (el `endpoint` es opaco).
+- **Aislamiento entre salas:** estar autorizado en una sala no basta: todo handler que reciba un id comprueba con `belongsToRoom` (`db/ownership.js`) que la fila es de `payload.room` antes de leer o escribir, y la sala de una fila nueva nunca sale de los datos del cliente. Cubierto por `test/room-isolation.test.js`
 - **Rate limiting:** `create-room` y `join-room` limitan a 10 intentos por IP y
   minuto (`sockets/rooms.js`). La IP la resuelve `resolveClientIp` (`lib/clientIp.js`):
   `socket.handshake.address` salvo con `TRUST_PROXY=true`, que usa `X-Forwarded-For`.

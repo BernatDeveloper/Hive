@@ -1,6 +1,6 @@
 import {
   createList, updateListTitle, deleteList, cloneList, touchList, getListAttribution, countItemsInList,
-  createListItem, toggleListItem, updateListItemText, clearCompletedItems, deleteListItem,
+  createListItem, toggleListItem, updateListItemText, clearCompletedItems, deleteListItem, belongsToRoom,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -27,16 +27,16 @@ export function registerListHandlers(io, socket) {
   })
 
   safeAuthedOn(socket, 'update-list', 'list-error', { message: 'No se pudo renombrar la lista' }, ({ room, id, title, editor_name, editor_color }) => {
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list', id, room)) return
     const safeTitle = typeof title === 'string' ? title.trim() : ''
     if (!safeTitle || safeTitle.length > MAX.listTitle) return
     const list = updateListTitle(id, safeTitle, { name: editor_name, color: editor_color })
-    if (!list || list.room !== room) return
+    if (!list) return
     broadcast(io, room, 'list-updated', list)
   })
 
   safeAuthedOn(socket, 'delete-list', 'list-error', { message: 'No se pudo eliminar la lista' }, ({ room, id }, ack) => {
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list', id, room)) return
     const { list, items } = deleteList(id)
     if (!list) return
     broadcast(io, room, 'list-deleted', id)
@@ -45,7 +45,7 @@ export function registerListHandlers(io, socket) {
 
   // Duplica una lista con sus ítems (sin marcar) — plantilla rápida.
   safeAuthedOn(socket, 'clone-list', 'list-error', { message: 'No se pudo clonar la lista' }, ({ room, id, editor_name, editor_color }) => {
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list', id, room)) return
     if (!withinQuota(socket, 'list-error', 'list', room)) return
     if (!withinQuota(socket, 'list-error', 'list_item', room, countItemsInList(id))) return
     const result = cloneList(id, { name: editor_name, color: editor_color })
@@ -55,7 +55,7 @@ export function registerListHandlers(io, socket) {
 
   safeAuthedOn(socket, 'create-list-item', 'list-error', { message: 'No se pudo añadir el ítem' }, (payload) => {
     const { room, listId, text } = payload
-    if (!str(listId, MAX.id)) return
+    if (!str(listId, MAX.id) || !belongsToRoom('list', listId, room)) return
     const safeText = typeof text === 'string' ? text.trim() : ''
     if (!safeText || safeText.length > MAX.listItemText) return
     if (!withinQuota(socket, 'list-error', 'list_item', room)) return
@@ -66,7 +66,7 @@ export function registerListHandlers(io, socket) {
 
   safeAuthedOn(socket, 'toggle-list-item', 'list-error', { message: 'No se pudo actualizar el ítem' }, (payload) => {
     const { room, id, checked } = payload
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list_item', id, room)) return
     const item = toggleListItem(id, Boolean(checked))
     if (!item) return
     broadcast(io, room, 'list-item-updated', item)
@@ -75,7 +75,7 @@ export function registerListHandlers(io, socket) {
 
   safeAuthedOn(socket, 'update-list-item', 'list-error', { message: 'No se pudo actualizar el ítem' }, (payload) => {
     const { room, id, text } = payload
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list_item', id, room)) return
     const safeText = typeof text === 'string' ? text.trim() : ''
     if (!safeText || safeText.length > MAX.listItemText) return
     const item = updateListItemText(id, safeText)
@@ -86,7 +86,7 @@ export function registerListHandlers(io, socket) {
 
   safeAuthedOn(socket, 'delete-list-item', 'list-error', { message: 'No se pudo eliminar el ítem' }, (payload, ack) => {
     const { room, id } = payload
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('list_item', id, room)) return
     // La atribución de ANTES del borrado se guarda en el tombstone: al
     // deshacer, la lista vuelve a figurar como la dejó quien la tocó antes.
     const existing = deleteListItem(id)
@@ -102,7 +102,7 @@ export function registerListHandlers(io, socket) {
   // que el borrado de una lista completa).
   safeAuthedOn(socket, 'clear-completed-items', 'list-error', { message: 'No se pudieron vaciar los completados' }, (payload, ack) => {
     const { room, listId } = payload
-    if (!str(listId, MAX.id)) return
+    if (!str(listId, MAX.id) || !belongsToRoom('list', listId, room)) return
     const listPrev = getListAttribution(room, listId)
     const items = clearCompletedItems(listId)
     if (items.length === 0) return ack?.({})

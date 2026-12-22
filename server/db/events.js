@@ -33,9 +33,10 @@ export function getEventById(id) {
 export function createEvent(room, event) {
   const id = randomUUID()
   const newEvent = {
-    id, room, description: '',
+    description: '',
     recurrence_rule: null, recurrence_id: null,
     ...event,
+    id, room, // después del evento del cliente: no puede elegir ni la sala ni el id
     color: sanitizeColor(event.color),
     reminder_offset: sanitizeReminderOffset(event.reminder_offset),
     last_editor_name: sanitizeEditorName(event.editor_name),

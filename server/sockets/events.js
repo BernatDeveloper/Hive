@@ -3,7 +3,7 @@ import {
   createEventsBatch, getEventById,
   updateSeries, updateSeriesFuture, updateEventDetach,
   deleteSeries, deleteSeriesFuture,
-  resetReminderSent,
+  resetReminderSent, belongsToRoom,
 } from '../db/index.js'
 import { pendingImports, insertImported, deleteImport } from '../db/imports.js'
 import { sanitizeEditorName, sanitizeEditorColor } from '../db/editor.js'
@@ -81,6 +81,7 @@ export function registerEventHandlers(io, socket) {
     if (!isValidEventInput(event) || !str(event.id, MAX.id)) return
     const safeEvent = { ...event, title: event.title.trim() }
 
+    if (!belongsToRoom('event', safeEvent.id, room)) return
     const before = getEventById(safeEvent.id)
     if (!before) return
     const offsetChanged = (safeEvent.reminder_offset ?? null) !== before.reminder_offset
@@ -119,7 +120,7 @@ export function registerEventHandlers(io, socket) {
   })
 
   safeAuthedOn(socket, 'delete-event', 'event-error', { message: 'No se pudo eliminar el evento' }, ({ room, id, scope }, ack) => {
-    if (!str(id, MAX.id)) return
+    if (!str(id, MAX.id) || !belongsToRoom('event', id, room)) return
     const ev = getEventById(id)
     if (!ev) return
 
