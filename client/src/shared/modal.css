@@ -27,6 +27,8 @@
   max-width: 420px;
   max-height: 90vh;
   overflow-y: auto;
+  /* El scroll no se encadena a la página de detrás al llegar al borde. */
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -179,10 +181,9 @@
 
 .toggle-switch--on .toggle-switch-thumb { transform: translateX(19px); }
 
-/* Handle para arrastrar hacia abajo y cerrar (solo móvil — en escritorio el
-   modal no es una hoja inferior y basta con tocar fuera). touch-action: none
-   evita que el navegador interprete el arrastre como scroll/pull-to-refresh
-   antes de que el gesto llegue a useSwipeToDismiss. */
+/* Barrita que indica que el panel se cierra deslizando hacia abajo (solo móvil;
+   el gesto vale en todo el panel, ver useSwipeToDismiss). En ella,
+   touch-action: none hace que arrastre aunque haya scroll. */
 .modal-drag-handle {
   display: none;
 }

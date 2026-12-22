@@ -20,7 +20,7 @@ interface Props {
 // manipulados (`/?url=…`) no añade marcadores sin que la persona lo vea, y se
 // puede ver qué se va a guardar antes de que el servidor lo descargue.
 export default function ShareLinkDialog({ link, duplicate, onSave, onShowExisting, onCancel }: Props) {
-  const swipe = useSwipeToDismiss(onCancel)
+  const sheetRef = useSwipeToDismiss(onCancel)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onCancel() }
@@ -32,12 +32,12 @@ export default function ShareLinkDialog({ link, duplicate, onSave, onShowExistin
     <div className="modal-overlay" onClick={onCancel}>
       <div
         className="modal share-dialog"
-        style={swipe.style}
+        ref={sheetRef}
         role="dialog"
         aria-label="Guardar enlace compartido"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onCancel} aria-label="Cerrar">×</button>
         <h3>{duplicate ? 'Ya lo tienes guardado' : 'Guardar en Marcadores'}</h3>
 

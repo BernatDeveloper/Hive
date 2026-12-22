@@ -19,7 +19,7 @@ interface Props {
 export default function TagsModal({ tags, onRename, onDelete, onClose }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
-  const swipe = useSwipeToDismiss(onClose)
+  const sheetRef = useSwipeToDismiss(onClose)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
@@ -47,12 +47,12 @@ export default function TagsModal({ tags, onRename, onDelete, onClose }: Props) 
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal bookmark-modal"
-        style={swipe.style}
+        ref={sheetRef}
         role="dialog"
         aria-label="Gestionar etiquetas"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>Gestionar etiquetas</h3>
         <p className="tags-modal-hint">Los cambios se aplican a todos los marcadores de la sala.</p>

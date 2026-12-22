@@ -27,7 +27,7 @@ export default function BookmarkModal({ bookmark, knownTags, onSave, onRefreshPr
   const [description, setDescription] = useState(initial.description)
   const [tags, setTags] = useState<string[]>(initial.tags)
   const [tagDraft, setTagDraft] = useState('')
-  const swipe = useSwipeToDismiss(onClose)
+  const sheetRef = useSwipeToDismiss(onClose)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
@@ -66,12 +66,12 @@ export default function BookmarkModal({ bookmark, knownTags, onSave, onRefreshPr
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal bookmark-modal"
-        style={swipe.style}
+        ref={sheetRef}
         role="dialog"
         aria-label="Editar marcador"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-drag-handle" {...swipe.handleProps} />
+        <div className="modal-drag-handle" />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>Editar marcador</h3>
 
