@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import '../../shared/modal.css'
 import './invite.css'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { copyText } from '../bookmarks/copyText'
 import { buildInviteLink } from './inviteLink'
+import { qrPath } from './qrPath'
 
 interface Props {
   room: string
@@ -14,6 +15,7 @@ export default function InviteDialog({ room, onClose }: Props) {
   const swipe = useSwipeToDismiss(onClose)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const link = buildInviteLink(window.location.origin, room)
+  const qr = useMemo(() => qrPath(link), [link])
   // Menú "Compartir" del sistema: solo en contexto seguro y si el navegador lo tiene.
   const canShare = typeof navigator.share === 'function'
 
@@ -48,6 +50,18 @@ export default function InviteDialog({ room, onClose }: Props) {
         <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">×</button>
         <h3>Invitar a la sala</h3>
 
+        {/* Negro sobre blanco fijo, sin colores de sala: así lo lee cualquier cámara. */}
+        <svg
+          className="invite-qr"
+          viewBox={`0 0 ${qr.size} ${qr.size}`}
+          shapeRendering="crispEdges"
+          role="img"
+          aria-label="Código QR del enlace de invitación"
+        >
+          <rect width={qr.size} height={qr.size} fill="#fff" />
+          <path d={qr.d} fill="#000" />
+        </svg>
+
         <input
           type="text"
           className="invite-link"
@@ -57,7 +71,7 @@ export default function InviteDialog({ room, onClose }: Props) {
           aria-label="Enlace de invitación"
         />
         <p className="invite-note">
-          El enlace abre el formulario con el nombre de la sala. La contraseña no va incluida: pásala aparte.
+          Escanea el código o abre el enlace para llegar al formulario con el nombre de la sala puesto. La contraseña no va incluida: pásala aparte.
         </p>
         {copyState === 'failed' && (
           <p className="field-error">No se ha podido copiar. Selecciona el enlace y cópialo a mano.</p>
