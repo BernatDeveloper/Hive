@@ -25,6 +25,8 @@ export const MAX = {
   pushEndpoint: 1000,
   pushKey: 500,
   timezone: 60,
+  importUid: 300,
+  importBatch: 200,  // eventos por mensaje al importar un .ics
 }
 
 const RECURRENCE_RULES = new Set([
@@ -72,4 +74,14 @@ export function isValidPushSubscription(sub) {
     && isObject(sub.keys)
     && str(sub.keys.p256dh, MAX.pushKey)
     && str(sub.keys.auth, MAX.pushKey)
+}
+
+// Un evento de un .ics ya leído por el cliente (ver db/imports.js).
+export function isValidImportedEvent(ev) {
+  return isObject(ev)
+    && str(ev.uid, MAX.importUid)
+    && typeof ev.key === 'string' && ev.key.length <= MAX.isoDate
+    && str(ev.title, MAX.eventTitle) && ev.title.trim().length > 0
+    && isDateish(ev.start) && isDateish(ev.end)
+    && optStr(ev.description, MAX.eventDescription)
 }

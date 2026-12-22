@@ -5,6 +5,9 @@ import {
   deleteSeries, deleteSeriesFuture,
   resetReminderSent,
 } from '../db/index.js'
+import { pendingImports, insertImported, deleteImport } from '../db/imports.js'
+import { sanitizeEditorName, sanitizeEditorColor } from '../db/editor.js'
+import { hasRoomFor } from '../db/index.js'
 import { generateRecurrenceInstances } from '../services/recurrence.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
 import { LIMITS } from '../config/limits.js'
@@ -12,7 +15,7 @@ import { withinQuota } from './quota.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
-import { str, isValidEventInput, MAX } from './validate.js'
+import { str, isValidEventInput, isValidImportedEvent, MAX } from './validate.js'
 
 function eventLabel(rows) {
   const title = rows[0]?.title ?? 'Evento'
@@ -22,11 +25,39 @@ function eventLabel(rows) {
 // Cada create-event puede ser una serie de hasta 365 filas: acotado por socket.
 const createEventLimiter = createRateLimiter({ windowMs: 60_000, max: LIMITS.createEventsPerMinute })
 
+const importLimiter = createRateLimiter({ windowMs: 60_000, max: LIMITS.importBatchesPerMinute })
+
 const SCOPES = new Set(['single', 'future', 'all'])
 // 'all' por defecto = comportamiento anterior (clientes que no mandan scope).
 const scopeOf = v => (SCOPES.has(v) ? v : 'all')
 
 export function registerEventHandlers(io, socket) {
+  safeAuthedOn(socket, 'import-events', 'event-error', { message: 'No se pudo importar' }, ({ room, importId, events, editor_name, editor_color }, ack) => {
+    const fail = (error) => ack?.({ ok: false, error })
+    if (!str(importId, MAX.id) || !Array.isArray(events) || events.length === 0
+      || events.length > MAX.importBatch || !events.every(isValidImportedEvent)) {
+      return fail('El archivo contiene datos no válidos.')
+    }
+    if (!importLimiter(socket.id).allowed) return fail('Estás importando demasiado rápido. Espera un minuto.')
+
+    const pending = pendingImports(room, events)
+    if (!hasRoomFor('event', room, pending.length)) {
+      return fail(`Esta sala ha alcanzado su límite de eventos (${LIMITS.maxPerRoom.event.toLocaleString('es-ES')}).`)
+    }
+    if (pending.length > 0) {
+      const editor = { name: sanitizeEditorName(editor_name), color: sanitizeEditorColor(editor_color) }
+      broadcast(io, room, 'events-created', insertImported(room, importId, pending, editor))
+    }
+    ack?.({ ok: true, added: pending.length, skipped: events.length - pending.length })
+  })
+
+  safeAuthedOn(socket, 'undo-import', 'event-error', { message: 'No se pudo deshacer la importación' }, ({ room, importId }, ack) => {
+    if (!str(importId, MAX.id)) return ack?.({ ok: false })
+    const ids = deleteImport(room, importId)
+    if (ids.length > 0) broadcast(io, room, 'events-deleted', { ids })
+    ack?.({ ok: true, removed: ids.length })
+  })
+
   safeAuthedOn(socket, 'create-event', 'event-error', { message: 'No se pudo crear el evento' }, ({ room, event }) => {
     if (!isValidEventInput(event)) return
     if (!createEventLimiter(socket.id).allowed) {

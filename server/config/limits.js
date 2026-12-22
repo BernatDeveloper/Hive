@@ -31,6 +31,7 @@ export const LIMITS = {
 
   // ─── Acciones caras (por socket o por IP) ───
   createEventsPerMinute: 60,      // cada create-event puede generar una serie de hasta 365 filas
+  importBatchesPerMinute: 60,     // hasta 200 eventos cada uno
   subscribePushPerHour: 20,
   createRoomsPerHourPerIp: 5,
   // scrypt (hash de contraseña) usa el pool de hilos compartido con el DNS de
