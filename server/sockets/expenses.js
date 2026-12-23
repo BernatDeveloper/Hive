@@ -8,7 +8,7 @@ import {
 import { stash, pendingEntries } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
-import { MAX, str, isObject } from './validate.js'
+import { MAX, str, isObject, isDay } from './validate.js'
 import { withinQuota } from './quota.js'
 import { todayIn } from '../lib/time.js'
 import { runRecurrence, nextOccurrence } from '../services/recurringExpenses.js'
@@ -23,13 +23,6 @@ export function splitEqual(amount, personIds) {
 }
 
 const isCents = v => Number.isSafeInteger(v) && v > 0 && v <= MAX.expenseCents
-
-// "YYYY-MM-DD" de un día que existe (2026-02-30 no vale).
-function isDay(v) {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
-  const date = new Date(`${v}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v)
-}
 
 // Una etiqueta libre por gasto, en minúsculas y sin `#`. Vacía = sin etiqueta.
 // `undefined` = el cliente no la conoce: se conserva la que hubiera.

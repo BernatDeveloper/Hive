@@ -5,11 +5,11 @@ import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
 
 // Formas que espera el cliente (ver client/src/types.ts / contract.test.js) —
 // sin esto, un `SELECT *` se cuela con created_at/updated_at de más.
-const toClientItem = row => ({ id: row.id, list_id: row.list_id, room: row.room, text: row.text, checked: Boolean(row.checked), position: row.position })
+const toClientItem = row => ({ id: row.id, list_id: row.list_id, room: row.room, text: row.text, checked: Boolean(row.checked), position: row.position, due_date: row.due_date ?? null })
 
 const ITEM_ORDER = 'position ASC, created_at ASC, rowid ASC'
 const itemRows = listId => db.prepare(`SELECT * FROM list_item WHERE list_id = ? ORDER BY ${ITEM_ORDER}`).all(listId)
-const INSERT_ITEM = 'INSERT OR IGNORE INTO list_item (id, list_id, room, text, checked, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+const INSERT_ITEM = 'INSERT OR IGNORE INTO list_item (id, list_id, room, text, checked, position, created_at, updated_at, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
 
 const toClientList = row => ({
   id: row.id,
@@ -43,7 +43,7 @@ export function getLists(room) {
 export function getListItems(room) {
   return db.prepare(`SELECT * FROM list_item WHERE room = ? ORDER BY ${ITEM_ORDER}`)
     .all(room)
-    .map(i => ({ ...i, checked: Boolean(i.checked) }))
+    .map(toClientItem)
 }
 
 export function createList(room, title, editor) {
@@ -106,8 +106,8 @@ export function createListItem(listId, room, text) {
   const now = new Date().toISOString()
   // Al final de la lista.
   const { position } = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS position FROM list_item WHERE list_id = ?').get(listId)
-  db.prepare(INSERT_ITEM).run(id, listId, room, text, 0, position, now, now)
-  return { id, list_id: listId, room, text, checked: false, position }
+  db.prepare(INSERT_ITEM).run(id, listId, room, text, 0, position, now, now, null)
+  return { id, list_id: listId, room, text, checked: false, position, due_date: null }
 }
 
 export function reorderListItems(listId, ids) {
@@ -133,8 +133,16 @@ export function updateListItemText(id, text) {
   return row ? toClientItem(row) : null
 }
 
+// Fecha límite ('YYYY-MM-DD' o null). null si no cambia nada.
+export function setListItemDue(id, dueDate) {
+  const info = db.prepare('UPDATE list_item SET due_date = ?, updated_at = ? WHERE id = ? AND due_date IS NOT ?')
+    .run(dueDate, new Date().toISOString(), id, dueDate)
+  return info.changes > 0 ? toClientItem(db.prepare('SELECT * FROM list_item WHERE id = ?').get(id)) : null
+}
+
 // Duplica una lista con todos sus ítems, sin marcar — plantilla rápida para
-// listas recurrentes (p. ej. "Compra semanal"). Quien clona figura como autor
+// listas recurrentes (p. ej. "Compra semanal"). La copia no lleva fechas límite:
+// las del original ya estarían pasadas. Quien clona figura como autor
 // de la última modificación de la copia.
 export function cloneList(id, editor) {
   const original = getListRow(id)
@@ -150,8 +158,8 @@ export function cloneList(id, editor) {
     for (const [index, it] of items.entries()) {
       const itemId = randomUUID()
       const position = index + 1
-      db.prepare(INSERT_ITEM).run(itemId, newId, original.room, it.text, 0, position, a.at, a.at)
-      newItems.push({ id: itemId, list_id: newId, room: original.room, text: it.text, checked: false, position })
+      db.prepare(INSERT_ITEM).run(itemId, newId, original.room, it.text, 0, position, a.at, a.at, null)
+      newItems.push({ id: itemId, list_id: newId, room: original.room, text: it.text, checked: false, position, due_date: null })
     }
   })()
   return { list: toClientList(getListRow(newId)), items: newItems }
@@ -176,5 +184,5 @@ export function deleteListItem(id) {
 
 export function restoreListItem(item) {
   db.prepare(INSERT_ITEM)
-    .run(item.id, item.list_id, item.room, item.text, item.checked, item.position, item.created_at, item.updated_at)
+    .run(item.id, item.list_id, item.room, item.text, item.checked, item.position, item.created_at, item.updated_at, item.due_date ?? null)
 }
