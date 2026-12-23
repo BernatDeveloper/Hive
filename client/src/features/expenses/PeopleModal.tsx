@@ -5,6 +5,7 @@ import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { readableTextColor } from '../../shared/color'
 import { useConnection } from '../../socket'
 import type { SaveResult } from './useExpenses'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   people: ExpensePerson[]
@@ -25,6 +26,7 @@ export default function PeopleModal({ people, onAdd, onUpdate, onClose, onDelete
   const [deleting, setDeleting] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }

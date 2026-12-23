@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import '../../shared/modal.css'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   title: string
@@ -10,6 +11,7 @@ interface Props {
 
 export default function PaymentModal({ title, onDelete, onClose }: Props) {
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }

@@ -4,6 +4,7 @@ import type { List, ListItem } from '../../types'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { readableTextColor } from '../../shared/color'
 import { listActivityText } from './listActivity'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   lists: List[]
@@ -166,6 +167,7 @@ export default function Lists({
   const [celebrateListId, setCelebrateListId] = useState<string | null>(null)
   const newItemRef = useRef<HTMLInputElement>(null)
   const isMobile = useIsMobile()
+  useBackLayer(isMobile && mobilePage === 'detail', BACK_LEVEL.panel, () => setMobilePage('lists'))
 
   // Si la lista seleccionada fue eliminada, deseleccionar. Se ajusta durante
   // el render (patrón de React para estado derivado de props), no en un efecto.

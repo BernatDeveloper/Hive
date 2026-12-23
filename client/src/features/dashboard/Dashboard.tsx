@@ -29,6 +29,7 @@ import type { ExpenseData } from '../expenses/useExpenses'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import UndoToast from './UndoToast'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   room: Room
@@ -129,6 +130,10 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
     setActiveModule('bookmarks')
     setBookmarksFocusId(bookmarkId)
   }
+
+  // "Atrás" vuelve al Dashboard desde un módulo en vez de salir de la app.
+  useBackLayer(activeModule !== null, BACK_LEVEL.module, () => setActiveModule(null))
+  useBackLayer(showPeople, BACK_LEVEL.popover, () => setShowPeople(false))
 
   // Cierra el desplegable de presencia al tocar fuera o al pulsar Escape.
   useEffect(() => {

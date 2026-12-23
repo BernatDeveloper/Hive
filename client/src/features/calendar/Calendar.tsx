@@ -12,6 +12,7 @@ import EventModal from './EventModal'
 import type { EventSavePayload } from './EventModal'
 import { readableTextColor } from '../../shared/color'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 import { defaultDraftRange, formatLocalDate, formatTimeRange, localDateKey } from './dateUtils'
 
 const IconPlus = () => (
@@ -149,6 +150,7 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
   const [swipeDir, setSwipeDir] = useState<'next' | 'prev' | null>(null)
   const [draft, setDraft] = useState<DraftRange | null>(null)
   const isMobile = useIsMobile()
+  const [inDayView, setInDayView] = useState(false)
   const calendarRef = useRef<FullCalendar>(null)
   const mainRef = useRef<HTMLDivElement>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
@@ -181,6 +183,9 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
   useEffect(() => {
     if (jumpToEvent) onJumpHandled?.()
   }, [jumpToEvent]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Atrás" desde la vista día vuelve al mes.
+  useBackLayer(inDayView, BACK_LEVEL.panel, () => calendarRef.current?.getApi().changeView('dayGridMonth'))
 
   function handleSelect(info: DateSelectArg) {
     // Móvil: mantener pulsado y arrastrar sobre la rejilla propone ese tramo
@@ -235,6 +240,7 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
   // misma clase que ya usa para esos dos, así hereda su estilo tal cual.
   function handleDatesSet(arg: DatesSetArg) {
     discardDraftIfOutOfView(arg)
+    setInDayView(arg.view.type === 'timeGridDay')
     const btn = mainRef.current?.querySelector('.fc-today-button')
     if (!btn) return
     const now = new Date()
