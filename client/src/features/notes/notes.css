@@ -219,8 +219,42 @@
   .notes-conflict { margin: 0.75rem 1rem 0; }
 }
 
+.notes-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notes-format-bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.notes-format-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+/* Solo con ratón: en táctil el resaltado se quedaría puesto tras pulsar. */
+@media (hover: hover) {
+  .notes-format-btn:hover { background: var(--surface-2); color: var(--text); }
+}
+.notes-format-btn { -webkit-tap-highlight-color: transparent; }
+.notes-format-btn:active { background: var(--surface-2); color: var(--text); }
+
 .notes-body {
   flex: 1;
+  min-height: 0;
   width: 100%;
   resize: none;
   border: none;
@@ -338,6 +372,7 @@ h4.notes-md-heading { font-size: 1rem; }
   .notes-sidebar-scroll { padding: 0.35rem; }
   .notes-detail-header { padding: 0 0.75rem 0 1rem; }
   .notes-body { padding: 1rem; }
+  .notes-format-bar { padding: 0.35rem 0.75rem; }
   .notes-footer { padding: 0.4rem 1rem; }
   .notes-delete-btn { opacity: 1; }
 }

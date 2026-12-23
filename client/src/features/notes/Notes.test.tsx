@@ -62,3 +62,17 @@ describe('Notes autosave', () => {
     expect(m.area().value).toBe('mi texto')
   })
 })
+
+describe('Notes format toolbar', () => {
+  it('formats a plain note and stays in the editor', () => {
+    const send = vi.fn(async (): Promise<SaveResult> => ({ status: 'timeout' }))
+    const m = mount(send)
+    m.type('pan')
+    act(() => { m.div.querySelector<HTMLButtonElement>('[aria-label="Casilla"]')!.click() })
+    expect(m.area().value).toBe('- [ ] pan')
+    expect(document.activeElement).toBe(m.area())
+    expect(m.area().selectionStart).toBe(9)
+    act(() => m.root.unmount())
+    expect(send).toHaveBeenLastCalledWith('1', 't', '- [ ] pan', 'v0')
+  })
+})
