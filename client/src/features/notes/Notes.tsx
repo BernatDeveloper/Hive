@@ -5,6 +5,7 @@ import type { NoteSaver } from './noteSaver'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import { parseChecklistLine, toggleChecklistLine, hasChecklistLine } from './checklist'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   notes: Note[]
@@ -84,6 +85,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
   // NO avanza con los `note-updated` de otras personas si tenemos cambios sin guardar.
   const baseRef = useRef<{ updated_at: string; title: string; body: string }>({ updated_at: '', title: '', body: '' })
   const isMobile = useIsMobile()
+  useBackLayer(isMobile && mobilePage === 'detail', BACK_LEVEL.panel, () => setMobilePage('notes'))
 
   // Auto-select newly created note
   useEffect(() => {

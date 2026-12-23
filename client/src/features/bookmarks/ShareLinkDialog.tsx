@@ -5,6 +5,7 @@ import type { Bookmark } from '../../types'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { getDomain } from './bookmarkUtils'
 import type { SharedLink } from './shareTarget'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   link: SharedLink
@@ -21,6 +22,7 @@ interface Props {
 // puede ver qué se va a guardar antes de que el servidor lo descargue.
 export default function ShareLinkDialog({ link, duplicate, onSave, onShowExisting, onCancel }: Props) {
   const sheetRef = useSwipeToDismiss(onCancel)
+  useBackLayer(true, BACK_LEVEL.dialog, onCancel)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onCancel() }

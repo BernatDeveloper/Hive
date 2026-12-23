@@ -3,6 +3,7 @@ import '../../shared/modal.css'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { cleanTag } from './bookmarkUtils'
 import { IconCheck, IconEdit, IconTrash, IconX } from './BookmarkIcons'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   tags: { tag: string; count: number }[]
@@ -20,6 +21,7 @@ export default function TagsModal({ tags, onRename, onDelete, onClose }: Props) 
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }

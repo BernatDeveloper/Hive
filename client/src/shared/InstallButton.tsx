@@ -3,6 +3,7 @@ import { promptInstall, useInstallMode } from './installPrompt'
 import { useSwipeToDismiss } from './useSwipeToDismiss'
 import './modal.css'
 import './install.css'
+import { useBackLayer, BACK_LEVEL } from './useBackLayer'
 
 const IconDownload = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -14,6 +15,7 @@ const IconDownload = () => (
 
 function IosSteps({ onClose }: { onClose: () => void }) {
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" ref={sheetRef} role="dialog" aria-label="Instalar Hive" onClick={e => e.stopPropagation()}>

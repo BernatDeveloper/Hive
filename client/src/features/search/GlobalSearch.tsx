@@ -5,6 +5,7 @@ import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import type { Bookmark, Event, List, ListItem, Note } from '../../types'
 import { searchAll } from './search'
 import type { SearchResult } from './search'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   events: Event[]
@@ -48,6 +49,7 @@ export default function GlobalSearch({ events, notes, lists, listItems, bookmark
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
 
   useEffect(() => { inputRef.current?.focus() }, [])
 

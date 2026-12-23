@@ -5,6 +5,7 @@ import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { copyText } from '../bookmarks/copyText'
 import { buildInviteLink } from './inviteLink'
 import { qrPath } from './qrPath'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   room: string
@@ -13,6 +14,7 @@ interface Props {
 
 export default function InviteDialog({ room, onClose }: Props) {
   const sheetRef = useSwipeToDismiss(onClose)
+  useBackLayer(true, BACK_LEVEL.dialog, onClose)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const link = buildInviteLink(window.location.origin, room)
   const qr = useMemo(() => qrPath(link), [link])

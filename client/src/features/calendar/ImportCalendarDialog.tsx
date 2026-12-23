@@ -3,6 +3,7 @@ import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
 import { sendImportBatch, undoImport } from './importApi'
 import { localDateKey } from './dateUtils'
 import type { ImportedEvent } from './icsImport'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 const MAX_EVENTS = 8000
 const MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -32,6 +33,7 @@ export default function ImportCalendarDialog({ roomName, onClose }: Props) {
   // A mitad de un envío no se cierra: se perdería el resultado y el deshacer.
   const requestClose = () => { if (!busy) onClose() }
   const sheetRef = useSwipeToDismiss(onClose, () => !!busy)
+  useBackLayer(true, BACK_LEVEL.dialog, () => { requestClose(); return !busy })
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

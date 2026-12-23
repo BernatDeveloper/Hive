@@ -14,6 +14,7 @@ import { deleteBlocker, lockedPeople, summarizeAccount } from './accounts'
 import { formatCents } from './money'
 import { formatLocalDate } from '../calendar/dateUtils'
 import type { AccountChanges, ExpenseInput, RecurrenceChanges, SaveResult } from './useExpenses'
+import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
   room: string
@@ -91,6 +92,8 @@ export default function Expenses({ room, expenses: allExpenses, people: allPeopl
     setView('list')
     onClearError()
   }
+
+  useBackLayer(account !== null, BACK_LEVEL.panel, () => openAccount(null))
 
   return (
     <div className="expenses">

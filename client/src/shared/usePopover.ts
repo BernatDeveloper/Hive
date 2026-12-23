@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useBackLayer, BACK_LEVEL } from './useBackLayer'
 
 export interface PopoverPosition {
   left: number
@@ -113,6 +114,8 @@ export function usePopover(onClose?: () => void, minWidth = 160) {
     if (open) closePopover()
     else openPopover()
   }
+
+  useBackLayer(open, BACK_LEVEL.popover, closePopover)
 
   useEffect(() => {
     if (!open) return
