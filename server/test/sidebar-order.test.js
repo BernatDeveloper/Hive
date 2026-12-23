@@ -1,7 +1,7 @@
 import { test, before, after, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../db/connection.js'
-import { getLists, getNotes } from '../db/index.js'
+import { getLists, getNotes, getBookmarks } from '../db/index.js'
 import { startTestServer, connect, once, emitAck } from './helpers.js'
 
 // Orden manual de las listas y las notas de una sala.
@@ -96,4 +96,27 @@ test('no se tocan listas ni notas de otra sala', async () => {
   assert.deepEqual(listTitles(mine.name), ['b', 'a'])
   assert.deepEqual(listTitles(theirs.name), ['x', 'y'])
   assert.deepEqual(noteTitles(theirs.name), ['m', 'n'])
+})
+
+test('marcadores: nuevos arriba, reordenar se guarda, editar no los mueve y deshacer respeta el sitio', async () => {
+  const { s, name } = await join('10.81.0.6')
+  // IP privada: la vista previa falla sin salir a la red.
+  const newBookmark = path => send(s, 'create-bookmark', { room: name, url: `http://10.0.0.1/${path}` }, 'bookmark-created')
+  const [a, b, c] = [await newBookmark('a'), await newBookmark('b'), await newBookmark('c')]
+  const paths = () => getBookmarks(name).map(x => x.url.split('/').pop())
+  assert.deepEqual(paths(), ['c', 'b', 'a'])
+
+  const { positions } = await send(s, 'reorder-bookmarks', { room: name, ids: [a.id, c.id, b.id] }, 'bookmarks-reordered')
+  assert.deepEqual(positions.map(p => p.id), [a.id, c.id, b.id])
+  assert.deepEqual(paths(), ['a', 'c', 'b'])
+
+  await send(s, 'update-bookmark', { room: name, id: b.id, favorite: true }, 'bookmark-updated')
+  const offer = await emitAck(s, 'delete-bookmark', { room: name, id: c.id })
+  await emitAck(s, 'undo-delete', { room: name, token: offer.undoToken })
+  assert.deepEqual(paths(), ['a', 'c', 'b'])
+
+  const other = await join('10.81.0.7')
+  other.s.emit('reorder-bookmarks', { room: name, ids: [b.id, a.id] })
+  await send(other.s, 'create-list', { room: other.name, title: 'x' }, 'list-created')
+  assert.deepEqual(paths(), ['a', 'c', 'b'])
 })

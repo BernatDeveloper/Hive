@@ -8,7 +8,7 @@ import type { Bookmark } from '../../types'
 function bm(over: Partial<Bookmark>): Bookmark {
   return {
     id: 'b', room: 'r', url: 'https://ejemplo.com/a', title: 'Título', description: '', image: null, site_name: null,
-    tags: [], favorite: false, seen: false, preview_status: 'done', added_by_name: null, added_by_color: null,
+    tags: [], favorite: false, seen: false, preview_status: 'done', position: 1, added_by_name: null, added_by_color: null,
     created_at: 't', updated_at: 't', last_editor_name: null, last_editor_color: null, edited_at: null, ...over,
   }
 }

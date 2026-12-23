@@ -351,7 +351,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
         </button>
       </div>
 
-      <div className="notes-sidebar-scroll" ref={sidebarRef} data-drag-scroll>
+      <div className="notes-sidebar-scroll" ref={sidebarRef}>
         {notes.length === 0 && (
           <p className="notes-sidebar-empty">Crea tu primera nota</p>
         )}

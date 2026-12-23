@@ -320,7 +320,7 @@ export default function Lists({
         <span className="lists-sidebar-label">Mis listas</span>
       </div>
 
-      <div className="lists-sidebar-scroll" ref={sidebarRef} data-drag-scroll>
+      <div className="lists-sidebar-scroll" ref={sidebarRef}>
         {lists.length === 0 && (
           <p className="lists-sidebar-empty">Crea tu primera lista abajo</p>
         )}
@@ -449,7 +449,7 @@ export default function Lists({
             <p className="lists-celebrate" role="status">🎉 ¡Lista completada!</p>
           )}
 
-          <div className="lists-detail-scroll" ref={itemsRef} data-drag-scroll>
+          <div className="lists-detail-scroll" ref={itemsRef}>
             {allSelected.length === 0 && (
               <p className="lists-detail-empty">Añade el primer ítem abajo</p>
             )}

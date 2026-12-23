@@ -78,6 +78,7 @@ export interface ListItem {
 export type PreviewStatus = 'pending' | 'done' | 'failed'
 
 export interface Bookmark {
+  position: number   // orden manual en la sala; los nuevos arriba
   id: string
   room: string
   url: string

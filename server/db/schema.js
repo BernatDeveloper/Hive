@@ -127,6 +127,7 @@ export function createSchema() {
       favorite       INTEGER NOT NULL DEFAULT 0,
       seen           INTEGER NOT NULL DEFAULT 0,
       preview_status TEXT NOT NULL DEFAULT 'pending',
+      position       INTEGER,
       added_by_name  TEXT,
       added_by_color TEXT,
       created_at     TEXT NOT NULL,

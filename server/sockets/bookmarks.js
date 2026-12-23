@@ -1,6 +1,6 @@
 import {
   createBookmark, updateBookmark, getBookmark, setPreviewPending, applyPreview, deleteBookmark,
-  renameTag, deleteTag,
+  renameTag, deleteTag, reorderBookmarks,
 } from '../db/index.js'
 import { fetchLinkPreview, parseHttpUrl } from '../services/linkPreview.js'
 import { stash } from '../services/undo.js'
@@ -10,6 +10,7 @@ import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
 import { MAX, str } from './validate.js'
 import { withinQuota } from './quota.js'
+import { LIMITS } from '../config/limits.js'
 
 // Cada alta o reintento hace que el servidor descargue una página ajena:
 // limitamos tanto cuántas descargas corren a la vez como cuántas puede pedir
@@ -119,6 +120,12 @@ export function registerBookmarkHandlers(io, socket) {
       undoToken: stash(room, { kind: 'bookmark-tags', previous }),
       label: `Etiqueta «#${cleaned}»`,
     })
+  })
+
+  safeAuthedOn(socket, 'reorder-bookmarks', 'bookmark-error', { message: 'No se pudieron reordenar los marcadores' }, ({ room, ids }) => {
+    if (!Array.isArray(ids) || ids.length > LIMITS.maxPerRoom.bookmark || !ids.every(id => str(id, MAX.id))) return
+    const positions = reorderBookmarks(room, ids)
+    if (positions) broadcast(io, room, 'bookmarks-reordered', { positions })
   })
 
   safeAuthedOn(socket, 'delete-bookmark', 'bookmark-error', { message: 'No se pudo eliminar el marcador' }, ({ room, id }, ack) => {

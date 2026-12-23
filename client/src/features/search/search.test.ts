@@ -16,7 +16,7 @@ const item: ListItem = { id: 'i1', list_id: 'l1', room: 'r', text: 'pasta de die
 
 const bookmark: Bookmark = {
   id: 'b1', room: 'r', url: 'https://www.tienda.com/zapatillas', title: 'Zapatillas de running', description: 'las mejores del año',
-  image: null, site_name: null, tags: ['deporte'], favorite: false, seen: false, preview_status: 'done',
+  image: null, site_name: null, tags: ['deporte'], favorite: false, seen: false, preview_status: 'done', position: 1,
   added_by_name: null, added_by_color: null, created_at: 't', updated_at: 't',
   last_editor_name: null, last_editor_color: null, edited_at: null,
 }

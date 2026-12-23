@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { socket, emitWrite, emitWriteAck } from '../../socket'
 import type { Bookmark, UndoOffer } from '../../types'
 import { getIdentity } from '../identity/identity'
+import { applyOrder, applyPositions } from '../../shared/order'
 
 // Campos editables de un marcador (todos opcionales: se manda solo lo que cambia).
 export interface BookmarkPatch {
@@ -29,6 +30,9 @@ export function useBookmarks(room: string, initial: Bookmark[]) {
       const byId = new Map(payload.bookmarks.map(b => [b.id, b]))
       setBookmarks(prev => prev.map(x => byId.get(x.id) ?? x))
     }
+    function onReordered({ positions }: { positions: { id: string; position: number }[] }) {
+      setBookmarks(prev => applyPositions(prev, positions))
+    }
     function onGranted(payload: { bookmarks: Bookmark[] }) { setBookmarks(payload.bookmarks) }
     function onError(payload: { message?: string }) { setError(payload?.message ?? 'No se pudo completar la acción') }
 
@@ -37,6 +41,7 @@ export function useBookmarks(room: string, initial: Bookmark[]) {
     socket.on('bookmark-deleted', onDeleted)
     socket.on('bookmarks-updated', onBatchUpdated)
     socket.on('bookmark-error', onError)
+    socket.on('bookmarks-reordered', onReordered)
     socket.on('access-granted', onGranted)
     return () => {
       socket.off('bookmark-created', onCreated)
@@ -44,6 +49,7 @@ export function useBookmarks(room: string, initial: Bookmark[]) {
       socket.off('bookmark-deleted', onDeleted)
       socket.off('bookmarks-updated', onBatchUpdated)
       socket.off('bookmark-error', onError)
+      socket.off('bookmarks-reordered', onReordered)
       socket.off('access-granted', onGranted)
     }
   }, [])
@@ -71,6 +77,10 @@ export function useBookmarks(room: string, initial: Bookmark[]) {
     deleteTag: (tag: string): Promise<UndoOffer> => {
       const identity = getIdentity(room)
       return emitWriteAck<UndoOffer>('delete-bookmark-tag', { room, tag, editor_name: identity.name, editor_color: identity.color }, {})
+    },
+    reorderBookmarks: (ids: string[]) => {
+      setBookmarks(prev => applyOrder(prev, ids))
+      emitWrite('reorder-bookmarks', { room, ids })
     },
     refreshPreview: (id: string) => emitWrite('refresh-bookmark', { room, id }),
     deleteBookmark: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-bookmark', { room, id }, {}),
