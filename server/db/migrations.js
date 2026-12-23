@@ -72,6 +72,18 @@ function addZoneToEventTimestamps() {
   db.exec("UPDATE event SET updated_at = replace(updated_at, ' ', 'T') || '.000Z' WHERE updated_at LIKE '____-__-__ __:__:__'")
 }
 
+// Los ítems anteriores al orden manual conservan el que tenían (por creación).
+// Solo toca los que no tienen posición, así que repetirla no hace nada.
+function addListItemPositions() {
+  addColumnIfMissing('list_item', 'position', 'INTEGER')
+  if (db.prepare('PRAGMA table_info(list_item)').all().length === 0) return
+  db.exec(`
+    UPDATE list_item SET position = ordered.n
+    FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY created_at, rowid) AS n FROM list_item) AS ordered
+    WHERE ordered.id = list_item.id AND list_item.position IS NULL
+  `)
+}
+
 export function runMigrations() {
   allowPushInSeveralRooms()
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
@@ -91,4 +103,5 @@ export function runMigrations() {
   addColumnIfMissing('expense', 'tag', 'TEXT')
   addColumnIfMissing('expense', 'recurrence_id', 'TEXT')
   addZoneToEventTimestamps()
+  addListItemPositions()
 }

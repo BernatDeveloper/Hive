@@ -69,6 +69,7 @@ export interface ListItem {
   room: string
   text: string
   checked: boolean
+  position: number   // orden manual dentro de su lista
 }
 
 // Estado de la descarga de título/imagen del enlace (la hace el servidor en
