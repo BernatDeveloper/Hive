@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { socket, emitWrite, emitWriteAck } from '../../socket'
 import type { List, ListItem, UndoOffer } from '../../types'
 import { getIdentity } from '../identity/identity'
+import { applyOrder } from './order'
 
 // Estado del módulo de listas: listas y sus ítems. Refresca ambas colecciones
 // desde `access-granted` (reconexión).
@@ -22,6 +23,10 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
     function onItemUpdated(item: ListItem) { setListItems(prev => prev.map(i => i.id === item.id ? item : i)) }
     function onItemDeleted(id: string) { setListItems(prev => prev.filter(i => i.id !== id)) }
     function onItemsDeleted(payload: { ids: string[] }) { setListItems(prev => prev.filter(i => !payload.ids.includes(i.id))) }
+    function onItemsReordered({ items }: { items: ListItem[] }) {
+      const byId = new Map(items.map(i => [i.id, i]))
+      setListItems(prev => prev.map(i => byId.get(i.id) ?? i))
+    }
     function onGranted(payload: { lists: List[]; listItems: ListItem[] }) {
       setLists(payload.lists)
       setListItems(payload.listItems)
@@ -35,6 +40,7 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
     socket.on('list-item-updated', onItemUpdated)
     socket.on('list-item-deleted', onItemDeleted)
     socket.on('list-items-deleted', onItemsDeleted)
+    socket.on('list-items-reordered', onItemsReordered)
     socket.on('access-granted', onGranted)
     return () => {
       socket.off('list-created', onListCreated)
@@ -45,6 +51,7 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
       socket.off('list-item-updated', onItemUpdated)
       socket.off('list-item-deleted', onItemDeleted)
       socket.off('list-items-deleted', onItemsDeleted)
+      socket.off('list-items-reordered', onItemsReordered)
       socket.off('access-granted', onGranted)
     }
   }, [])
@@ -67,6 +74,10 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
     createItem: (listId: string, text: string) => emitWrite('create-list-item', { room, listId, text, ...who() }),
     toggleItem: (id: string, checked: boolean) => emitWrite('toggle-list-item', { room, id, checked, ...who() }),
     updateItemText: (id: string, text: string) => emitWrite('update-list-item', { room, id, text, ...who() }),
+    reorderItems: (listId: string, ids: string[]) => {
+      setListItems(prev => applyOrder(prev, listId, ids))
+      emitWrite('reorder-list-items', { room, listId, ids, ...who() })
+    },
     deleteItem: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-list-item', { room, id, ...who() }, {}),
     clearCompleted: (listId: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('clear-completed-items', { room, listId, ...who() }, {}),
     cloneList: (id: string) => emitWrite('clone-list', { room, id, ...who() }),
