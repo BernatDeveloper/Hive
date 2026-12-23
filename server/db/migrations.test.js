@@ -167,3 +167,12 @@ test('numera los marcadores anteriores al orden manual con los más nuevos arrib
   runMigrations()
   assert.deepEqual(db.prepare('SELECT id FROM bookmark ORDER BY position').all().map(r => r.id), ['nuevo', 'viejo'])
 })
+
+test('añade la fecha límite a ítems anteriores, vacía', () => {
+  db.exec('DROP TABLE IF EXISTS list_item')
+  db.exec('CREATE TABLE list_item (id TEXT PRIMARY KEY, list_id TEXT, created_at TEXT)')
+  db.prepare('INSERT INTO list_item VALUES (?, ?, ?)').run('i', 'l', '2026-01-01')
+  runMigrations()
+  runMigrations()
+  assert.equal(db.prepare('SELECT due_date FROM list_item').get().due_date, null)
+})

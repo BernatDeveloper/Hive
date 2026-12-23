@@ -121,3 +121,10 @@ export function isValidImportedEvent(ev) {
     && isDateish(ev.start) && isDateish(ev.end)
     && optStr(ev.description, MAX.eventDescription)
 }
+
+// "YYYY-MM-DD" de un día que existe (2026-02-30 no vale).
+export function isDay(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const date = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v)
+}

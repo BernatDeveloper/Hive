@@ -1,11 +1,11 @@
 import {
   createList, updateListTitle, deleteList, cloneList, touchList, getListAttribution, countItemsInList,
-  createListItem, toggleListItem, updateListItemText, reorderListItems, reorderLists, clearCompletedItems, deleteListItem, belongsToRoom,
+  createListItem, toggleListItem, setListItemDue, updateListItemText, reorderListItems, reorderLists, clearCompletedItems, deleteListItem, belongsToRoom,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
-import { MAX, str } from './validate.js'
+import { MAX, str, isDay } from './validate.js'
 import { LIMITS } from '../config/limits.js'
 import { withinQuota } from './quota.js'
 
@@ -80,6 +80,17 @@ export function registerListHandlers(io, socket) {
     const safeText = typeof text === 'string' ? text.trim() : ''
     if (!safeText || safeText.length > MAX.listItemText) return
     const item = updateListItemText(id, safeText)
+    if (!item) return
+    broadcast(io, room, 'list-item-updated', item)
+    markModified(room, item.list_id, payload)
+  })
+
+  // Fecha límite de un ítem; `due_date: null` la quita.
+  safeAuthedOn(socket, 'set-list-item-due', 'list-error', { message: 'No se pudo cambiar la fecha' }, (payload) => {
+    const { room, id, due_date } = payload
+    if (!str(id, MAX.id) || !belongsToRoom('list_item', id, room)) return
+    if (due_date !== null && !isDay(due_date)) return
+    const item = setListItemDue(id, due_date)
     if (!item) return
     broadcast(io, room, 'list-item-updated', item)
     markModified(room, item.list_id, payload)

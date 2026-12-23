@@ -95,6 +95,7 @@ export function runMigrations() {
   addColumnIfMissing('bookmark', 'edited_at', 'TEXT')
   // Listas: quién hizo la última modificación (de la lista o de sus ítems) y
   // cuándo. null = sin registro (listas de antes de esta columna).
+  addColumnIfMissing('list_item', 'due_date', 'TEXT')
   addColumnIfMissing('list', 'last_editor_name', 'TEXT')
   addColumnIfMissing('list', 'last_editor_color', 'TEXT')
   addColumnIfMissing('list', 'edited_at', 'TEXT')
