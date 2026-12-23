@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFormat, type Format } from './format'
+import { applyFormat, continueList, type Format } from './format'
 
 // '|' marca el cursor; dos marcan una selección.
 function run(input: string, format: Format) {
@@ -67,5 +67,39 @@ describe('applyFormat: bold', () => {
 
   it('bolds each line on its own, after its marker', () => {
     expect(run('|- pan\n- [ ] leche|', 'bold')).toBe('- **|pan**\n- [ ] **leche|**')
+  })
+})
+
+// El salto de línea ya está escrito y '|' es el cursor, justo detrás.
+function enter(input: string) {
+  const pos = input.indexOf('|')
+  const out = continueList(input.slice(0, pos) + input.slice(pos + 1), pos)
+  return out && out.text.slice(0, out.start) + '|' + out.text.slice(out.start)
+}
+
+describe('continueList', () => {
+  it('starts the next line with the same marker', () => {
+    expect(enter('- pan\n|')).toBe('- pan\n- |')
+    expect(enter('  * pan\n|')).toBe('  * pan\n  * |')
+    expect(enter('- [x] pan\n|\nfin')).toBe('- [x] pan\n- [ ] |\nfin')
+    expect(enter('9. pan\n|')).toBe('9. pan\n10. |')
+  })
+
+  it('carries the rest of a split line into the new item', () => {
+    expect(enter('- [ ] pan\n| leche')).toBe('- [ ] pan\n- [ ] |leche')
+    expect(enter('- \n|pan')).toBe('- \n- |pan')
+  })
+
+  it('ends the list on an empty item', () => {
+    expect(enter('- pan\n- \n|')).toBe('- pan\n|')
+    expect(enter('- [ ] \n|\nfin')).toBe('|\nfin')
+  })
+
+  it('leaves other lines alone', () => {
+    expect(enter('pan\n|')).toBeNull()
+    expect(enter('# Compra\n|')).toBeNull()
+    expect(enter('\n|- pan')).toBeNull()
+    // Enter en mitad de la propia marca.
+    expect(enter('- [\n| ] pan')).toBeNull()
   })
 })
