@@ -128,7 +128,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
     setActiveModule('notes')
     setNotesFocusId(noteId)
   }
-  function openSearchList(listId: string) {
+  function openList(listId: string) {
     setActiveModule('lists')
     setListsFocusId(listId)
   }
@@ -293,6 +293,9 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
         {activeModule === null && <ModuleGrid onSelect={setActiveModule} notice={!showSettings && <PushPrompt room={room.name} />} />}
         {activeModule === 'calendar' && (
           <Calendar
+            lists={lists.lists}
+            listItems={lists.listItems}
+            onOpenList={openList}
             events={cal.events}
             primaryColor={colors.primary_color ?? '#3B82F6'}
             conflict={cal.conflict}
@@ -406,7 +409,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
           bookmarks={bookmarks.bookmarks}
           onOpenEvent={openSearchEvent}
           onOpenNote={openSearchNote}
-          onOpenList={openSearchList}
+          onOpenList={openList}
           onOpenBookmark={openSearchBookmark}
           onClose={() => setShowSearch(false)}
         />

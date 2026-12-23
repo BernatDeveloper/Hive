@@ -7,7 +7,8 @@ import interactionPlugin from '@fullcalendar/interaction'
 import type { CalendarApi, DateSelectArg, DatesSetArg, EventClickArg, EventDropArg, EventInput, EventMountArg } from '@fullcalendar/core'
 import type { DateClickArg, EventResizeDoneArg } from '@fullcalendar/interaction'
 import esLocale from '@fullcalendar/core/locales/es'
-import type { Event, RecurrenceScope } from '../../types'
+import type { Event, List, ListItem, RecurrenceScope } from '../../types'
+import { dueEntries } from './dueEntries'
 import EventModal from './EventModal'
 import type { EventSavePayload } from './EventModal'
 import { readableTextColor } from '../../shared/color'
@@ -38,6 +39,10 @@ const AllDayIcon = () => (
 
 interface Props {
   events: Event[]
+  // Los ítems pendientes con fecha límite salen como entradas de solo lectura.
+  lists: List[]
+  listItems: ListItem[]
+  onOpenList: (listId: string) => void
   primaryColor?: string
   conflict: Event | null
   onCreateEvent: (data: Partial<Event>) => void
@@ -107,6 +112,8 @@ const SETTLE_MS = 350
 // poder encontrar su elemento tras soltarlo.
 function tagEventEl(arg: EventMountArg) {
   arg.el.dataset.eventId = arg.event.id
+  const hint = arg.event.extendedProps.hint as string | undefined
+  if (hint) arg.el.title = hint
 }
 
 // El clon flotante que sigue al cursor (ElementMirror de FullCalendar):
@@ -145,13 +152,14 @@ function settleFrom(el: HTMLElement, from: { left: number; top: number }) {
   setTimeout(finish, SETTLE_MS + 100)
 }
 
-export default function Calendar({ events, primaryColor = '#3B82F6', conflict, onCreateEvent, onUpdateEvent, onDeleteEvent, onDismissConflict, jumpToEvent, onJumpHandled }: Props) {
+export default function Calendar({ events, lists, listItems, onOpenList, primaryColor = '#3B82F6', conflict, onCreateEvent, onUpdateEvent, onDeleteEvent, onDismissConflict, jumpToEvent, onJumpHandled }: Props) {
   const [modal, setModal] = useState<ModalState>({ open: false })
   const [swipeDir, setSwipeDir] = useState<'next' | 'prev' | null>(null)
   const [draft, setDraft] = useState<DraftRange | null>(null)
   const isMobile = useIsMobile()
   const [inDayView, setInDayView] = useState(false)
   const calendarRef = useRef<FullCalendar>(null)
+  const due = useMemo(() => dueEntries(listItems, lists), [listItems, lists])
   const mainRef = useRef<HTMLDivElement>(null)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   // Evita que el swipe de mes/día (más abajo) dispare navegación justo
@@ -215,7 +223,7 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
   // el hueco que se quiera (borrador).
   function goToDay(dateStr: string) {
     calendarRef.current?.getApi().changeView('timeGridDay', dateStr)
-    const hasEvents = events.some(e => localDateKey(e.start) === dateStr)
+    const hasEvents = events.some(e => localDateKey(e.start) === dateStr) || due.some(d => d.date === dateStr)
     if (!hasEvents && !isMobile) {
       // Sin `end`: EventModal lo hace caer a `start` (mismo día, inclusivo).
       // Pasar aquí `end: dateStr` sería el mismo día otra vez, pero
@@ -262,6 +270,8 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
       if (info.event.start) goToDay(formatLocalDate(info.event.start))
       return
     }
+    const entry = due.find(d => d.id === info.event.id)
+    if (entry) { onOpenList(entry.listId); return }
     const event = events.find(e => e.id === info.event.id)
     if (event) setModal({ open: true, event })
   }
@@ -426,6 +436,21 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
         extendedProps: { description: e.description },
       }
     })
+    for (const entry of due) {
+      list.push({
+        id: entry.id,
+        title: entry.text,
+        start: entry.date,
+        allDay: true,
+        editable: false,
+        interactive: true,
+        backgroundColor: 'transparent',
+        borderColor: primaryColor,
+        textColor: 'var(--text)',
+        classNames: ['fc-due'],
+        extendedProps: { description: '', hint: `Pendiente de la lista «${entry.listTitle}»` },
+      })
+    }
     if (draft && isMobile) {
       list.push({
         id: DRAFT_ID,
@@ -441,7 +466,7 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
       })
     }
     return list
-  }, [events, primaryColor, draft, isMobile]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [events, due, primaryColor, draft, isMobile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mantiene el borrador seleccionado (ver selectDraftEvent): al crearlo o
   // cambiarlo —FullCalendar vuelve a leer los eventos y pierde la selección—

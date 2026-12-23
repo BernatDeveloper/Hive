@@ -639,3 +639,19 @@
 }
 .calendar-main.calendar-swiping-next .fc { animation: calendarSwipeNext 0.26s ease; }
 .calendar-main.calendar-swiping-prev .fc { animation: calendarSwipePrev 0.26s ease; }
+
+/* Ítems de lista con fecha límite: borde y casilla, sin relleno, para que no
+   se confundan con un evento. */
+.fc .fc-event.fc-due {
+  border: 1px solid var(--primary) !important;
+  box-shadow: none !important;
+}
+.fc .fc-event.fc-due .fc-event-title::before {
+  content: '';
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border: 1.5px solid var(--primary);
+  border-radius: 2px;
+}
