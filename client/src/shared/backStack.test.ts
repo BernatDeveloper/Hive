@@ -103,3 +103,17 @@ describe('backStack', () => {
     expect(log).toEqual(['module'])
   })
 })
+
+describe('isTop', () => {
+  it('solo es cierto para la capa de encima', () => {
+    const stack = createBackStack({ depth: () => 0, push: () => {}, go: () => {} }, () => {})
+    const dialog = () => {}
+    const popover = () => {}
+    stack.add(BACK_LEVEL.dialog, dialog)
+    expect(stack.isTop(dialog)).toBe(true)
+    const close = stack.add(BACK_LEVEL.popover, popover)
+    expect(stack.isTop(dialog)).toBe(false)
+    close()
+    expect(stack.isTop(dialog)).toBe(true)
+  })
+})

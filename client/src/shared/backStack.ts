@@ -63,6 +63,11 @@ export function createBackStack(history: BackHistory, defer: (task: () => void) 
       }
     },
 
+    // ¿Es la capa de encima? Lo usa Escape para cerrar solo esa.
+    isTop(onBack: BackHandler) {
+      return layers[layers.length - 1]?.onBack === onBack
+    },
+
     handlePop(depth: number) {
       const from = position()
       current = depth

@@ -212,7 +212,7 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   return (
     <>
       <div className="modal-overlay" onClick={guard.requestClose}>
-        <div className="modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+        <div className="modal" ref={sheetRef} role="dialog" aria-label={isEdit ? 'Editar evento' : 'Nuevo evento'} onClick={e => e.stopPropagation()}>
           <div className="modal-drag-handle" />
           <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Cerrar">×</button>
           <h3>{isEdit ? 'Editar evento' : 'Nuevo evento'}</h3>

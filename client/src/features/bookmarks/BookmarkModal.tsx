@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import '../../shared/modal.css'
 import type { Bookmark } from '../../types'
 import { useSwipeToDismiss } from '../../shared/useSwipeToDismiss'
@@ -36,13 +36,6 @@ export default function BookmarkModal({ bookmark, knownTags, onSave, onRefreshPr
     onClose,
   )
   const sheetRef = useSwipeToDismiss(onClose, guard.holdBack)
-  const { requestClose } = guard
-
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') requestClose() }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [requestClose])
 
   // Añade una o varias etiquetas de golpe (pegar «react, curso» crea dos).
   function addTags(raws: string[]) {
