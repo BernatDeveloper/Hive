@@ -2,6 +2,7 @@
 // dependencias. Un payload inválido → el handler hace `return` (o emite su
 // evento de error) y no persiste nada.
 
+import { isHexColor } from '../lib/color.js'
 import { isAllowedPushEndpoint } from '../services/pushEndpoint.js'
 
 // Longitud mínima de contraseña para salas NUEVAS. Las existentes con
@@ -77,6 +78,21 @@ export function isValidEventInput(event) {
 }
 
 // Forma de una PushSubscription (subscription.toJSON())
+const STYLE_KEYS = ['primary_color', 'background_color', 'text_color', 'sidebar_color']
+
+// Colores de sala: cada uno `#rrggbb` o ausente/null (color por defecto).
+// null si alguno no es válido.
+export function parseRoomStyle(styles) {
+  if (!isObject(styles)) return null
+  const parsed = {}
+  for (const key of STYLE_KEYS) {
+    const value = styles[key] ?? null
+    if (value !== null && !isHexColor(value)) return null
+    parsed[key] = value
+  }
+  return parsed
+}
+
 export function isValidPushSubscription(sub) {
   return isObject(sub)
     && str(sub.endpoint, MAX.pushEndpoint)

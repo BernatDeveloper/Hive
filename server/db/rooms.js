@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { db } from './connection.js'
 import { hashPassword, verifyPassword } from '../auth/password.js'
 import { isValidTimeZone } from '../lib/time.js'
+import { isHexColor } from '../lib/color.js'
 
 const DEFAULT_TIMEZONE = 'Europe/Madrid'
 
@@ -75,14 +76,16 @@ export function getRoom(name) {
 
 function toPublicRoom(room) {
   const styles = db.prepare('SELECT * FROM room_style WHERE room = ?').get(room.name)
+  // Antes no se validaban al guardar: lo que no sea un color no sale de aquí.
+  const color = value => (isHexColor(value) ? value : null)
   return {
     name: room.name,
     created_at: room.created_at,
     timezone: room.timezone,
-    primary_color: styles?.primary_color ?? null,
-    background_color: styles?.background_color ?? null,
-    text_color: styles?.text_color ?? null,
-    sidebar_color: styles?.sidebar_color ?? null,
+    primary_color: color(styles?.primary_color),
+    background_color: color(styles?.background_color),
+    text_color: color(styles?.text_color),
+    sidebar_color: color(styles?.sidebar_color),
   }
 }
 
