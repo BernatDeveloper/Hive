@@ -11,7 +11,7 @@ import { ipOf } from '../http/ip.js'
 import { isAuthedFor, markAuthed, unmarkAuthed, broadcast } from './helpers.js'
 import { safeOn } from './handler.js'
 import { emitPresence, setPresence, leavePresence, safeDeviceId } from './presence.js'
-import { MAX, MIN_PASSWORD, str, isObject } from './validate.js'
+import { MAX, MIN_PASSWORD, str, parseRoomStyle } from './validate.js'
 
 // Fuerza bruta: máx. 10 intentos de auth por IP y minuto.
 const authLimiter = createRateLimiter({ windowMs: 60_000, max: 10 })
@@ -201,8 +201,9 @@ export function registerRoomHandlers(io, socket) {
   // La clave de sala aquí es `name`, no `room` — no encaja en safeAuthedOn.
   safeOn(socket, 'update-room-style', 'room-error', 'No se pudo actualizar el estilo de la sala', ({ name, styles }) => {
     if (!str(name, MAX.roomName) || !isAuthedFor(socket, name)) return
-    if (!isObject(styles)) return
-    const updatedRoom = updateRoomStyle(name, styles)
+    const parsed = parseRoomStyle(styles)
+    if (!parsed) return
+    const updatedRoom = updateRoomStyle(name, parsed)
     broadcast(io, name, 'style-updated', updatedRoom)
   })
 
