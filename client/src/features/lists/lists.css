@@ -53,6 +53,7 @@
   overflow: hidden;
 }
 .lists-sidebar-item:hover { background: var(--surface-2); }
+.lists-sidebar-item .drag-handle + .lists-sidebar-item-btn { padding-left: 0.25rem; }
 .lists-sidebar-item--active { background: rgba(var(--primary-rgb), 0.08); }
 .lists-sidebar-item--active:hover { background: rgba(var(--primary-rgb), 0.12); }
 
@@ -273,26 +274,7 @@
 .lists-item-row:hover { background: var(--surface); }
 .lists-item-row--checked { opacity: 0.65; }
 
-.lists-drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: 28px;
-  flex-shrink: 0;
-  margin: -0.55rem -0.5rem -0.55rem -0.75rem;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  cursor: grab;
-  /* Sin esto, en táctil el gesto desplaza la página en vez de arrastrar. */
-  touch-action: none;
-  user-select: none;
-}
-
-.lists-item-row--dragging { background: rgba(var(--primary-rgb), 0.1); }
-.lists-item-row--dragging .lists-drag-handle { cursor: grabbing; }
+.lists-item-row .drag-handle { margin: -0.55rem -0.5rem -0.55rem -0.75rem; width: 28px; }
 
 .lists-check {
   width: 20px;

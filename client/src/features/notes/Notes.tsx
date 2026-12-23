@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import './notes.css'
 import type { Note } from '../../types'
+import { byPosition, moveId } from '../../shared/order'
+import { useDragReorder, inDragOrder } from '../../shared/useDragReorder'
+import { useFlip } from '../../shared/useFlip'
+import DragHandle, { type DragProps } from '../../shared/DragHandle'
 import type { NoteSaver } from './noteSaver'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { formatRelativeTime } from '../../shared/relativeTime'
@@ -13,6 +17,7 @@ interface Props {
   saver: NoteSaver
   onDeleteNote: (id: string) => void
   onTogglePin: (id: string, pinned: boolean) => void
+  onReorderNotes: (ids: string[]) => void
   // Abrir una nota desde fuera (búsqueda global); `onFocusHandled` limpia el
   // "pedido" en el padre para no reabrirla en cada re-render.
   focusNoteId?: string | null
@@ -63,7 +68,7 @@ const IconCheckSmall = () => (
   </svg>
 )
 
-export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogglePin, focusNoteId, onFocusHandled }: Props) {
+export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogglePin, onReorderNotes, focusNoteId, onFocusHandled }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [localTitle, setLocalTitle] = useState('')
   const [localBody, setLocalBody] = useState('')
@@ -272,9 +277,69 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
   const hasChecklist = hasChecklistLine(localBody)
   const wordCount = localBody.trim() ? localBody.trim().split(/\s+/).length : 0
 
-  // Fijadas primero; dentro de cada grupo se conserva el orden recibido
-  // (el servidor ya manda pinned desc, updated_at desc).
-  const sortedNotes = [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned))
+  // Fijadas primero; se arrastra dentro de cada grupo.
+  const ordered = byPosition(notes)
+  const pinnedIds = ordered.filter(n => n.pinned).map(n => n.id)
+  const otherIds = ordered.filter(n => !n.pinned).map(n => n.id)
+  const {
+    containerRef: pinnedRef, draggingId: draggingPinned, order: pinnedOrder, start: startPinned,
+  } = useDragReorder(pinnedIds, onReorderNotes)
+  const {
+    containerRef: otherRef, draggingId: draggingOther, order: otherOrder, start: startOther,
+  } = useDragReorder(otherIds, onReorderNotes)
+  const sidebarRef = useFlip()
+
+  const noteGroup = (
+    group: Note[], ids: string[], order: string[], draggingId: string | null,
+    start: (id: string, event: React.PointerEvent) => void,
+  ) => (
+    inDragOrder(group, order).map((note, index) => {
+          const drag: DragProps | undefined = group.length > 1 ? {
+            dragging: draggingId === note.id,
+            onStart: e => start(note.id, e),
+            onStep: step => {
+              const next = moveId(ids, note.id, index + step)
+              if (next.join() !== ids.join()) onReorderNotes(next)
+            },
+          } : undefined
+          return (
+            <div
+              key={note.id}
+              className={`notes-sidebar-item ${note.id === selectedId ? 'notes-sidebar-item--active' : ''}`}
+              data-item-id={note.id}
+              data-dragging={drag?.dragging || undefined}
+            >
+              {drag && <DragHandle label={note.title || 'Sin título'} drag={drag} />}
+              <button
+                className={`notes-pin-btn${note.pinned ? ' notes-pin-btn--on' : ''}`}
+                onClick={() => onTogglePin(note.id, !note.pinned)}
+                aria-label={note.pinned ? 'Desfijar nota' : 'Fijar nota'}
+                aria-pressed={note.pinned}
+              >
+                <IconPin />
+              </button>
+              <button
+                className="notes-sidebar-item-btn"
+                onClick={() => selectNote(note.id)}
+              >
+                <span className="notes-sidebar-item-title">{note.title || 'Sin título'}</span>
+                {note.body && (
+                  <span className="notes-sidebar-item-preview">
+                    {note.body.slice(0, 60).replace(/\n/g, ' ')}
+                  </span>
+                )}
+              </button>
+              <button
+                className="notes-delete-btn"
+                onClick={() => handleDelete(note.id)}
+                aria-label={`Eliminar nota ${note.title}`}
+              >
+                <IconTrash />
+              </button>
+            </div>
+          )
+        })
+  )
 
   // ─── Sidebar ────────────────────────────────────────────
   const sidebar = (
@@ -286,43 +351,16 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
         </button>
       </div>
 
-      <div className="notes-sidebar-scroll">
+      <div className="notes-sidebar-scroll" ref={sidebarRef} data-drag-scroll>
         {notes.length === 0 && (
           <p className="notes-sidebar-empty">Crea tu primera nota</p>
         )}
-        {sortedNotes.map(note => (
-          <div
-            key={note.id}
-            className={`notes-sidebar-item ${note.id === selectedId ? 'notes-sidebar-item--active' : ''}`}
-          >
-            <button
-              className={`notes-pin-btn${note.pinned ? ' notes-pin-btn--on' : ''}`}
-              onClick={() => onTogglePin(note.id, !note.pinned)}
-              aria-label={note.pinned ? 'Desfijar nota' : 'Fijar nota'}
-              aria-pressed={note.pinned}
-            >
-              <IconPin />
-            </button>
-            <button
-              className="notes-sidebar-item-btn"
-              onClick={() => selectNote(note.id)}
-            >
-              <span className="notes-sidebar-item-title">{note.title || 'Sin título'}</span>
-              {note.body && (
-                <span className="notes-sidebar-item-preview">
-                  {note.body.slice(0, 60).replace(/\n/g, ' ')}
-                </span>
-              )}
-            </button>
-            <button
-              className="notes-delete-btn"
-              onClick={() => handleDelete(note.id)}
-              aria-label={`Eliminar nota ${note.title}`}
-            >
-              <IconTrash />
-            </button>
-          </div>
-        ))}
+        <div ref={pinnedRef}>
+          {noteGroup(ordered.filter(n => n.pinned), pinnedIds, pinnedOrder, draggingPinned, startPinned)}
+        </div>
+        <div ref={otherRef}>
+          {noteGroup(ordered.filter(n => !n.pinned), otherIds, otherOrder, draggingOther, startOther)}
+        </div>
       </div>
     </aside>
   )

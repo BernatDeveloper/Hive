@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { ListItem } from '../../types'
+import type { ListItem } from '../types'
 import { applyOrder, byPosition, moveId } from './order'
 
 const item = (id: string, position: number, list_id = 'l'): ListItem =>
@@ -15,7 +15,7 @@ describe('order', () => {
 
   test('applyOrder reparte los huecos, como el servidor', () => {
     const items = [item('a', 1), item('hecho', 2), item('c', 3), item('otra', 1, 'l2')]
-    const next = applyOrder(items, 'l', ['c', 'a'])
+    const next = applyOrder(items, ['c', 'a'], i => i.list_id === 'l')
     expect(ids(next.filter(i => i.list_id === 'l'))).toEqual(['c', 'hecho', 'a'])
     expect(next.find(i => i.id === 'otra')!.position).toBe(1)
   })

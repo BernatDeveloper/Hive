@@ -318,6 +318,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             onDeleteItem={(id) => { lists.deleteItem(id).then(undo.offer) }}
             onClearCompleted={(listId) => { lists.clearCompleted(listId).then(undo.offer) }}
             onReorderItems={lists.reorderItems}
+            onReorderLists={lists.reorderLists}
             focusListId={listsFocusId}
             onFocusHandled={() => setListsFocusId(null)}
           />
@@ -329,6 +330,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             saver={notes.saver}
             onDeleteNote={(id) => { notes.deleteNote(id).then(undo.offer) }}
             onTogglePin={notes.togglePin}
+            onReorderNotes={notes.reorderNotes}
             focusNoteId={notesFocusId}
             onFocusHandled={() => setNotesFocusId(null)}
           />
