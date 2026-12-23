@@ -4,6 +4,8 @@ import type { List, ListItem } from '../../types'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { readableTextColor } from '../../shared/color'
 import { listActivityText } from './listActivity'
+import { byPosition, moveId } from './order'
+import { useDragReorder } from './useDragReorder'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
   onUpdateItemText: (id: string, text: string) => void
   onDeleteItem: (id: string) => void
   onClearCompleted: (listId: string) => void
+  onReorderItems: (listId: string, ids: string[]) => void
   // Abrir una lista desde fuera (búsqueda global); `onFocusHandled` limpia el
   // "pedido" en el padre para no reabrirla en cada re-render.
   focusListId?: string | null
@@ -68,6 +71,14 @@ const IconListPlaceholder = () => (
   </svg>
 )
 
+const IconGrip = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="9" cy="5" r="1.75"/><circle cx="15" cy="5" r="1.75"/>
+    <circle cx="9" cy="12" r="1.75"/><circle cx="15" cy="12" r="1.75"/>
+    <circle cx="9" cy="19" r="1.75"/><circle cx="15" cy="19" r="1.75"/>
+  </svg>
+)
+
 // Anillo de progreso (relleno = completado). Un SVG simple en vez de texto
 // plano "N/M".
 function ProgressRing({ done, total, color }: { done: number; total: number; color: string }) {
@@ -96,6 +107,12 @@ interface ItemRowProps {
   onCancelEdit: () => void
   onToggle: () => void
   onDelete: () => void
+  // Solo en pendientes, y solo si hay más de uno.
+  drag?: {
+    dragging: boolean
+    onStart: (event: React.PointerEvent) => void
+    onStep: (step: -1 | 1) => void
+  }
 }
 
 // Fila de ítem: toque en el texto = marcar/desmarcar (como siempre); el lápiz
@@ -103,9 +120,30 @@ interface ItemRowProps {
 // foco guarda, Escape descarta). El check tiene un pequeño "pop" al marcarse
 // (ver .lists-check--on en lists.css). Editar/eliminar están siempre
 // visibles (no solo al hover: en táctil no hay hover y quedaban invisibles).
-function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCommitEdit, onCancelEdit, onToggle, onDelete }: ItemRowProps) {
+function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCommitEdit, onCancelEdit, onToggle, onDelete, drag }: ItemRowProps) {
   return (
-    <div className={`lists-item-row${item.checked ? ' lists-item-row--checked' : ''}`}>
+    <div
+      className={`lists-item-row${item.checked ? ' lists-item-row--checked' : ''}${drag?.dragging ? ' lists-item-row--dragging' : ''}`}
+      data-item-id={item.id}
+    >
+      {drag && (
+        <button
+          type="button"
+          className="lists-drag-handle"
+          aria-label={`Mover ${item.text} (flechas arriba y abajo)`}
+          onPointerDown={drag.onStart}
+          onKeyDown={e => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+            e.preventDefault()
+            drag.onStep(e.key === 'ArrowUp' ? -1 : 1)
+            // Al mover el nodo el navegador puede quitarle el foco.
+            const handle = e.currentTarget
+            requestAnimationFrame(() => handle.focus())
+          }}
+        >
+          <IconGrip />
+        </button>
+      )}
       <button
         className={`lists-check${item.checked ? ' lists-check--on' : ''}`}
         onClick={onToggle}
@@ -147,7 +185,7 @@ function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCom
 
 export default function Lists({
   lists, listItems, onCreateList, onUpdateListTitle, onDeleteList, onCloneList,
-  onCreateItem, onToggleItem, onUpdateItemText, onDeleteItem, onClearCompleted,
+  onCreateItem, onToggleItem, onUpdateItemText, onDeleteItem, onClearCompleted, onReorderItems,
   focusListId, onFocusHandled,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -275,9 +313,15 @@ export default function Lists({
   }
 
   const selectedList = lists.find(l => l.id === selectedId) ?? null
-  const allSelected = listItems.filter(i => i.list_id === selectedId)
+  const allSelected = byPosition(listItems.filter(i => i.list_id === selectedId))
   const unchecked = allSelected.filter(i => !i.checked)
   const checked = allSelected.filter(i => i.checked)
+  const uncheckedIds = unchecked.map(i => i.id)
+  const reorder = (ids: string[]) => { if (selectedId) onReorderItems(selectedId, ids) }
+  const { containerRef, draggingId, order, start: startDrag } = useDragReorder(uncheckedIds, reorder)
+  // El orden provisional del arrastre; lo que llegue mientras tanto, al final.
+  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i }
+  const pending = [...unchecked].sort((a, b) => rank(a.id) - rank(b.id))
 
   // Detecta la transición pendiente→completa de la lista abierta (ver nota
   // sobre `prevDone` arriba).
@@ -417,20 +461,30 @@ export default function Lists({
               <p className="lists-detail-empty">Añade el primer ítem abajo</p>
             )}
 
-            {unchecked.map(item => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                editing={editingItemId === item.id}
-                editText={editingText}
-                onStartEdit={() => startEditItem(item)}
-                onEditTextChange={setEditingText}
-                onCommitEdit={commitEditItem}
-                onCancelEdit={cancelEditItem}
-                onToggle={() => handleToggleItem(item)}
-                onDelete={() => handleDeleteItem(item.id)}
-              />
-            ))}
+            <div ref={containerRef}>
+              {pending.map((item, index) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  editing={editingItemId === item.id}
+                  editText={editingText}
+                  onStartEdit={() => startEditItem(item)}
+                  onEditTextChange={setEditingText}
+                  onCommitEdit={commitEditItem}
+                  onCancelEdit={cancelEditItem}
+                  onToggle={() => handleToggleItem(item)}
+                  onDelete={() => handleDeleteItem(item.id)}
+                  drag={pending.length > 1 ? {
+                    dragging: draggingId === item.id,
+                    onStart: e => startDrag(item.id, e),
+                    onStep: step => {
+                      const next = moveId(uncheckedIds, item.id, index + step)
+                      if (next.join() !== uncheckedIds.join()) reorder(next)
+                    },
+                  } : undefined}
+                />
+              ))}
+            </div>
 
             {checked.length > 0 && (
               <>
