@@ -40,6 +40,12 @@ describe('searchAll', () => {
     expect(searchAll('pasaporte', data).notes).toHaveLength(1)
   })
 
+  test('el resumen de una nota sale sin símbolos y la búsqueda encuentra lo mismo', () => {
+    const md = { ...data, notes: [{ ...note, body: '## Compra\n- [ ] **pan**' }] }
+    expect(searchAll('compra', md).notes[0].subtitle).toBe('Compra pan')
+    expect(searchAll('**pan', md).notes).toHaveLength(1)
+  })
+
   test('encuentra ítems de lista y adjunta el título de su lista como subtítulo', () => {
     const res = searchAll('dientes', data).listItems
     expect(res).toHaveLength(1)

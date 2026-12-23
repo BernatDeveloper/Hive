@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLine, hasFormatting } from './markdown'
+import { parseLine, hasFormatting, previewText } from './markdown'
 
 const inline = (line: string) => parseLine(line).content
 const plain = (line: string) => [{ type: 'text', text: line }]
@@ -66,5 +66,26 @@ describe('hasFormatting', () => {
 
   it.each(['# t', '- a', '1. a', '- [ ] a', 'una **b**', 'en https://a.es'])('is true with %s', body => {
     expect(hasFormatting(`texto\n${body}`)).toBe(true)
+  })
+})
+
+describe('previewText', () => {
+  it('quita los símbolos de formato', () => {
+    expect(previewText('## Compra')).toBe('Compra')
+    expect(previewText('**Salida** el *viernes* a las `8:00`')).toBe('Salida el viernes a las 8:00')
+    expect(previewText('- [ ] pan\n- [x] leche\n- huevos')).toBe('pan leche huevos')
+    expect(previewText('ver [el mapa](https://example.com/a) hoy')).toBe('ver el mapa hoy')
+  })
+
+  it('deja el texto normal como está, incluidos números de lista y URL sueltas', () => {
+    expect(previewText('2 * 3 * 4 y archivo_de_prueba #etiqueta')).toBe('2 * 3 * 4 y archivo_de_prueba #etiqueta')
+    expect(previewText('1. uno\n2. dos')).toBe('1. uno 2. dos')
+    expect(previewText('https://example.com/a')).toBe('https://example.com/a')
+  })
+
+  it('salta las líneas vacías y recorta', () => {
+    expect(previewText('# Viaje\n\n\nPasaporte')).toBe('Viaje Pasaporte')
+    expect(previewText('a'.repeat(200))).toBe('a'.repeat(60))
+    expect(previewText('- [ ] ')).toBe('')
   })
 })

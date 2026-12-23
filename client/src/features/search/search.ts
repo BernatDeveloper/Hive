@@ -2,6 +2,7 @@
 // cargados en el cliente (sin red — los tres módulos ya tienen todo en
 // memoria vía sus hooks). Puro — sin dependencias de React.
 import type { Bookmark, Event, List, ListItem, Note } from '../../types'
+import { previewText } from '../notes/markdown'
 
 export type SearchResultType = 'event' | 'note' | 'list-item' | 'bookmark'
 
@@ -48,7 +49,7 @@ export function searchAll(query: string, data: SearchData, perGroupLimit = 6): S
       type: 'note' as const,
       id: n.id,
       title: n.title || 'Sin título',
-      subtitle: n.body.slice(0, 60).replace(/\n/g, ' '),
+      subtitle: previewText(n.body),
       noteId: n.id,
     }))
 
