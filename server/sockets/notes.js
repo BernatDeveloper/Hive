@@ -1,9 +1,10 @@
-import { createNote, updateNote, setNotePinned, deleteNote, belongsToRoom } from '../db/index.js'
+import { createNote, updateNote, setNotePinned, reorderNotes, deleteNote, belongsToRoom } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
 import { MAX, str, isObject } from './validate.js'
 import { withinQuota } from './quota.js'
+import { LIMITS } from '../config/limits.js'
 
 export function registerNoteHandlers(io, socket) {
   safeAuthedOn(socket, 'create-note', 'note-error', { message: 'No se pudo crear la nota' }, ({ room, title, editor_name, editor_color }) => {
@@ -45,6 +46,12 @@ export function registerNoteHandlers(io, socket) {
     const note = setNotePinned(id, Boolean(pinned))
     if (!note) return
     broadcast(io, room, 'note-updated', note)
+  })
+
+  safeAuthedOn(socket, 'reorder-notes', 'note-error', { message: 'No se pudieron reordenar las notas' }, ({ room, ids }) => {
+    if (!Array.isArray(ids) || ids.length > LIMITS.maxPerRoom.note || !ids.every(id => str(id, MAX.id))) return
+    const positions = reorderNotes(room, ids)
+    if (positions) broadcast(io, room, 'notes-reordered', { positions })
   })
 
   safeAuthedOn(socket, 'delete-note', 'note-error', { message: 'No se pudo eliminar la nota' }, ({ room, id }, ack) => {

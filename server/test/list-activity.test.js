@@ -203,7 +203,7 @@ test('al entrar (access-granted) las listas traen su atribución', async () => {
   const list = await newList(s, name, ANA)
   const granted = await currentList(s, name, list.id)
   assert.equal(granted.last_editor_name, 'Ana')
-  assert.deepEqual(Object.keys(granted).sort(), ['created_at', 'edited_at', 'id', 'last_editor_color', 'last_editor_name', 'room', 'title'])
+  assert.deepEqual(Object.keys(granted).sort(), ['created_at', 'edited_at', 'id', 'last_editor_color', 'last_editor_name', 'position', 'room', 'title'])
 })
 
 test('touchList está acotado por sala: no toca la lista de otra sala', () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
+import { applyManualOrder } from './order.js'
 import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
 
 // Formas que espera el cliente (ver client/src/types.ts / contract.test.js) —
@@ -15,11 +16,16 @@ const toClientList = row => ({
   room: row.room,
   title: row.title,
   created_at: row.created_at,
+  position: row.position,
   last_editor_name: row.last_editor_name ?? null,
   last_editor_color: row.last_editor_color ?? null,
   edited_at: row.edited_at ?? null,
 })
 
+const LIST_ORDER = 'position ASC, created_at ASC, rowid ASC'
+const listRows = room => db.prepare(`SELECT * FROM list WHERE room = ? ORDER BY ${LIST_ORDER}`).all(room)
+// Las listas nuevas van al final.
+const nextListPosition = room => db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS n FROM list WHERE room = ?').get(room).n
 const getListRow = id => db.prepare('SELECT * FROM list WHERE id = ?').get(id)
 
 // Atribución de la lista: quién hizo la ÚLTIMA modificación y cuándo. Cuenta
@@ -31,7 +37,7 @@ function attributionOf(editor = {}) {
 }
 
 export function getLists(room) {
-  return db.prepare('SELECT * FROM list WHERE room = ? ORDER BY created_at ASC').all(room).map(toClientList)
+  return listRows(room).map(toClientList)
 }
 
 export function getListItems(room) {
@@ -44,8 +50,8 @@ export function createList(room, title, editor) {
   const id = randomUUID()
   const a = attributionOf(editor)
   db.prepare(
-    'INSERT INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, room, title, a.at, a.at, a.name, a.color, a.at)
+    'INSERT INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, room, title, a.at, a.at, a.name, a.color, a.at, nextListPosition(room))
   return toClientList(getListRow(id))
 }
 
@@ -88,8 +94,8 @@ export function deleteList(id) {
 
 export function restoreList(list, items) {
   db.transaction(() => {
-    db.prepare('INSERT OR IGNORE INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(list.id, list.room, list.title, list.created_at, list.updated_at, list.last_editor_name ?? null, list.last_editor_color ?? null, list.edited_at ?? null)
+    db.prepare('INSERT OR IGNORE INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(list.id, list.room, list.title, list.created_at, list.updated_at, list.last_editor_name ?? null, list.last_editor_color ?? null, list.edited_at ?? null, list.position ?? null)
     for (const it of items) restoreListItem(it)
   })()
   return toClientList(getListRow(list.id))
@@ -104,22 +110,12 @@ export function createListItem(listId, room, text) {
   return { id, list_id: listId, room, text, checked: false, position }
 }
 
-// Reordena los ítems indicados repartiéndose entre ellos los huecos que ya
-// ocupaban: los que no vienen (completados, o añadidos mientras tanto) no se
-// mueven. Ids repetidos o de otra lista se ignoran. null si nada cambia.
 export function reorderListItems(listId, ids) {
-  const rows = itemRows(listId)
-  const byId = new Map(rows.map(r => [r.id, r]))
-  const wanted = [...new Set(ids)].filter(id => byId.has(id))
-  const moving = new Set(wanted)
-  let next = 0
-  const ordered = rows.map(r => moving.has(r.id) ? byId.get(wanted[next++]) : r)
-  if (ordered.every((r, i) => r === rows[i])) return null
-  // Se renumera la lista entera: tras deshacer un borrado puede haber dos
-  // ítems con la misma posición.
-  const update = db.prepare('UPDATE list_item SET position = ? WHERE id = ?')
-  db.transaction(() => { ordered.forEach((r, i) => update.run(i + 1, r.id)) })()
-  return itemRows(listId).map(toClientItem)
+  return applyManualOrder('list_item', itemRows(listId), ids) ? itemRows(listId).map(toClientItem) : null
+}
+
+export function reorderLists(room, ids) {
+  return applyManualOrder('list', listRows(room), ids)
 }
 
 export function toggleListItem(id, checked) {
@@ -149,8 +145,8 @@ export function cloneList(id, editor) {
   const title = `${original.title} (copia)`
   const newItems = []
   db.transaction(() => {
-    db.prepare('INSERT INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(newId, original.room, title, a.at, a.at, a.name, a.color, a.at)
+    db.prepare('INSERT INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(newId, original.room, title, a.at, a.at, a.name, a.color, a.at, nextListPosition(original.room))
     for (const [index, it] of items.entries()) {
       const itemId = randomUUID()
       const position = index + 1

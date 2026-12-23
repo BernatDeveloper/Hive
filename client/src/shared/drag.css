@@ -1,0 +1,29 @@
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  /* Sin esto, en táctil el gesto desplaza la página en vez de arrastrar. */
+  touch-action: none;
+  user-select: none;
+}
+
+/* La fila cogida se levanta por encima de las demás. Clase repetida para ganar
+   a los fondos propios de cada fila (hover, activa). */
+[data-item-id] { position: relative; }
+[data-item-id][data-dragging] {
+  z-index: 2;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(var(--primary-rgb), 0.45);
+  scale: 1.02;
+  transition: scale var(--transition-fast), box-shadow var(--transition-fast);
+}
+[data-item-id][data-dragging] .drag-handle { cursor: grabbing; color: var(--primary); }

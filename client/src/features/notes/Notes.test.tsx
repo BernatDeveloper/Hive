@@ -8,7 +8,7 @@ import type { Note } from '../../types'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const base: Note = { id: '1', room: 'r', title: 't', body: '', pinned: false, created_at: 'v0', updated_at: 'v0', last_editor_name: null, last_editor_color: null }
+const base: Note = { id: '1', room: 'r', title: 't', body: '', pinned: false, position: 1, created_at: 'v0', updated_at: 'v0', last_editor_name: null, last_editor_color: null }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -21,7 +21,7 @@ function mount(send: (...args: string[]) => Promise<SaveResult>) {
   const div = document.body.appendChild(document.createElement('div'))
   const root = createRoot(div)
   const render = (notes: Note[]) => act(() => root.render(
-    <Notes notes={notes} saver={saver} onCreateNote={() => {}} onDeleteNote={() => {}} onTogglePin={() => {}} />))
+    <Notes notes={notes} saver={saver} onCreateNote={() => {}} onDeleteNote={() => {}} onReorderNotes={() => {}} onTogglePin={() => {}} />))
   render([base])
   const open = () => act(() => div.querySelector<HTMLButtonElement>('.notes-sidebar-item-btn')!.click())
   open()

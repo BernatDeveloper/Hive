@@ -50,6 +50,7 @@ export interface Room {
 }
 
 export interface List {
+  position: number   // orden manual en la sala
   id: string
   room: string
   title: string
@@ -165,6 +166,7 @@ export interface ExpenseRecurrence {
 }
 
 export interface Note {
+  position: number   // orden manual; las fijadas van siempre delante
   id: string
   room: string
   title: string

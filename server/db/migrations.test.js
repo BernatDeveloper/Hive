@@ -141,3 +141,18 @@ test('runMigrations da posición a los ítems antiguos respetando su orden', () 
   const rows = db.prepare('SELECT id, position FROM list_item ORDER BY list_id, position').all()
   assert.deepEqual(rows, [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'x', position: 1 }])
 })
+
+test('numera las listas y las notas anteriores al orden manual sin cambiar el que se veía', () => {
+  for (const t of ['list_item', 'list', 'note']) db.exec(`DROP TABLE IF EXISTS ${t}`)
+  db.exec('CREATE TABLE list (id TEXT PRIMARY KEY, room TEXT, title TEXT, created_at TEXT, updated_at TEXT)')
+  db.exec('CREATE TABLE note (id TEXT PRIMARY KEY, room TEXT, title TEXT, body TEXT, created_at TEXT, updated_at TEXT)')
+  for (const [id, room, at] of [['b', 'r', '2026-02-01'], ['a', 'r', '2026-01-01'], ['x', 's', '2026-03-01']]) {
+    db.prepare('INSERT INTO list VALUES (?, ?, ?, ?, ?)').run(id, room, id, at, at)
+    db.prepare('INSERT INTO note VALUES (?, ?, ?, ?, ?, ?)').run(id, room, id, '', at, at)
+  }
+  runMigrations()
+  runMigrations()
+  const positions = table => db.prepare(`SELECT id, position FROM ${table} ORDER BY room, position`).all().map(r => `${r.id}${r.position}`)
+  assert.deepEqual(positions('list'), ['a1', 'b2', 'x1'])
+  assert.deepEqual(positions('note'), ['b1', 'a2', 'x1'])
+})

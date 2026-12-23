@@ -1,6 +1,6 @@
 import {
   createList, updateListTitle, deleteList, cloneList, touchList, getListAttribution, countItemsInList,
-  createListItem, toggleListItem, updateListItemText, reorderListItems, clearCompletedItems, deleteListItem, belongsToRoom,
+  createListItem, toggleListItem, updateListItemText, reorderListItems, reorderLists, clearCompletedItems, deleteListItem, belongsToRoom,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -93,6 +93,12 @@ export function registerListHandlers(io, socket) {
     if (!items) return
     broadcast(io, room, 'list-items-reordered', { items })
     markModified(room, listId, payload)
+  })
+
+  safeAuthedOn(socket, 'reorder-lists', 'list-error', { message: 'No se pudieron reordenar las listas' }, ({ room, ids }) => {
+    if (!Array.isArray(ids) || ids.length > LIMITS.maxPerRoom.list || !ids.every(id => str(id, MAX.id))) return
+    const positions = reorderLists(room, ids)
+    if (positions) broadcast(io, room, 'lists-reordered', { positions })
   })
 
   safeAuthedOn(socket, 'delete-list-item', 'list-error', { message: 'No se pudo eliminar el ítem' }, (payload, ack) => {

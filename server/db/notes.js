@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
 import { nextTimestamp } from '../lib/time.js'
+import { applyManualOrder } from './order.js'
 
 import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
 
 const toClientNote = row => ({ ...row, pinned: Boolean(row.pinned) })
 
+const noteRows = room => db.prepare('SELECT * FROM note WHERE room = ? ORDER BY pinned DESC, position ASC, updated_at DESC').all(room)
+// Las notas nuevas, y las que se fijan o desfijan, van arriba de su grupo.
+const topPosition = room => db.prepare('SELECT COALESCE(MIN(position), 1) - 1 AS n FROM note WHERE room = ?').get(room).n
+
 export function getNotes(room) {
-  return db.prepare('SELECT * FROM note WHERE room = ? ORDER BY pinned DESC, updated_at DESC').all(room).map(toClientNote)
+  return noteRows(room).map(toClientNote)
+}
+
+export function reorderNotes(room, ids) {
+  return applyManualOrder('note', noteRows(room), ids)
 }
 
 export function createNote(room, title, editorName, editorColor) {
@@ -15,10 +24,11 @@ export function createNote(room, title, editorName, editorColor) {
   const now = new Date().toISOString()
   const lastEditorName = sanitizeEditorName(editorName)
   const lastEditorColor = sanitizeEditorColor(editorColor)
+  const position = topPosition(room)
   db.prepare(
-    'INSERT INTO note (id, room, title, body, pinned, created_at, updated_at, last_editor_name, last_editor_color) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)'
-  ).run(id, room, title, '', now, now, lastEditorName, lastEditorColor)
-  return { id, room, title, body: '', pinned: false, created_at: now, updated_at: now, last_editor_name: lastEditorName, last_editor_color: lastEditorColor }
+    'INSERT INTO note (id, room, title, body, pinned, created_at, updated_at, last_editor_name, last_editor_color, position) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)'
+  ).run(id, room, title, '', now, now, lastEditorName, lastEditorColor, position)
+  return { id, room, title, body: '', pinned: false, position, created_at: now, updated_at: now, last_editor_name: lastEditorName, last_editor_color: lastEditorColor }
 }
 
 // Concurrencia optimista: si `note.expected_updated_at` viene y no coincide con
@@ -40,7 +50,10 @@ export function updateNote(note) {
 // Fijar/desfijar: no toca `updated_at` (no es una edición de contenido, y no
 // debe disparar el control de concurrencia optimista ni reordenar por fecha).
 export function setNotePinned(id, pinned) {
-  db.prepare('UPDATE note SET pinned = ? WHERE id = ?').run(pinned ? 1 : 0, id)
+  const current = db.prepare('SELECT room, pinned FROM note WHERE id = ?').get(id)
+  if (current && Boolean(current.pinned) !== pinned) {
+    db.prepare('UPDATE note SET pinned = ?, position = ? WHERE id = ?').run(pinned ? 1 : 0, topPosition(current.room), id)
+  }
   const row = db.prepare('SELECT * FROM note WHERE id = ?').get(id)
   return row ? toClientNote(row) : null
 }
@@ -53,8 +66,8 @@ export function deleteNote(id) {
 
 export function restoreNote(note) {
   db.prepare(`
-    INSERT OR IGNORE INTO note (id, room, title, body, pinned, created_at, updated_at, last_editor_name, last_editor_color)
-    VALUES (@id, @room, @title, @body, @pinned, @created_at, @updated_at, @last_editor_name, @last_editor_color)
-  `).run({ pinned: 0, ...note })
+    INSERT OR IGNORE INTO note (id, room, title, body, pinned, created_at, updated_at, last_editor_name, last_editor_color, position)
+    VALUES (@id, @room, @title, @body, @pinned, @created_at, @updated_at, @last_editor_name, @last_editor_color, @position)
+  `).run({ pinned: 0, position: null, ...note })
   return toClientNote({ ...note, pinned: note.pinned ?? 0 })
 }

@@ -4,8 +4,10 @@ import type { List, ListItem } from '../../types'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { readableTextColor } from '../../shared/color'
 import { listActivityText } from './listActivity'
-import { byPosition, moveId } from './order'
-import { useDragReorder } from './useDragReorder'
+import { byPosition, moveId } from '../../shared/order'
+import { useDragReorder, inDragOrder } from '../../shared/useDragReorder'
+import { useFlip } from '../../shared/useFlip'
+import DragHandle, { type DragProps } from '../../shared/DragHandle'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -21,6 +23,7 @@ interface Props {
   onDeleteItem: (id: string) => void
   onClearCompleted: (listId: string) => void
   onReorderItems: (listId: string, ids: string[]) => void
+  onReorderLists: (ids: string[]) => void
   // Abrir una lista desde fuera (búsqueda global); `onFocusHandled` limpia el
   // "pedido" en el padre para no reabrirla en cada re-render.
   focusListId?: string | null
@@ -71,14 +74,6 @@ const IconListPlaceholder = () => (
   </svg>
 )
 
-const IconGrip = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <circle cx="9" cy="5" r="1.75"/><circle cx="15" cy="5" r="1.75"/>
-    <circle cx="9" cy="12" r="1.75"/><circle cx="15" cy="12" r="1.75"/>
-    <circle cx="9" cy="19" r="1.75"/><circle cx="15" cy="19" r="1.75"/>
-  </svg>
-)
-
 // Anillo de progreso (relleno = completado). Un SVG simple en vez de texto
 // plano "N/M".
 function ProgressRing({ done, total, color }: { done: number; total: number; color: string }) {
@@ -108,11 +103,7 @@ interface ItemRowProps {
   onToggle: () => void
   onDelete: () => void
   // Solo en pendientes, y solo si hay más de uno.
-  drag?: {
-    dragging: boolean
-    onStart: (event: React.PointerEvent) => void
-    onStep: (step: -1 | 1) => void
-  }
+  drag?: DragProps
 }
 
 // Fila de ítem: toque en el texto = marcar/desmarcar (como siempre); el lápiz
@@ -125,25 +116,9 @@ function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCom
     <div
       className={`lists-item-row${item.checked ? ' lists-item-row--checked' : ''}${drag?.dragging ? ' lists-item-row--dragging' : ''}`}
       data-item-id={item.id}
+      data-dragging={drag?.dragging || undefined}
     >
-      {drag && (
-        <button
-          type="button"
-          className="lists-drag-handle"
-          aria-label={`Mover ${item.text} (flechas arriba y abajo)`}
-          onPointerDown={drag.onStart}
-          onKeyDown={e => {
-            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-            e.preventDefault()
-            drag.onStep(e.key === 'ArrowUp' ? -1 : 1)
-            // Al mover el nodo el navegador puede quitarle el foco.
-            const handle = e.currentTarget
-            requestAnimationFrame(() => handle.focus())
-          }}
-        >
-          <IconGrip />
-        </button>
-      )}
+      {drag && <DragHandle label={item.text} drag={drag} />}
       <button
         className={`lists-check${item.checked ? ' lists-check--on' : ''}`}
         onClick={onToggle}
@@ -185,7 +160,7 @@ function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCom
 
 export default function Lists({
   lists, listItems, onCreateList, onUpdateListTitle, onDeleteList, onCloneList,
-  onCreateItem, onToggleItem, onUpdateItemText, onDeleteItem, onClearCompleted, onReorderItems,
+  onCreateItem, onToggleItem, onUpdateItemText, onDeleteItem, onClearCompleted, onReorderItems, onReorderLists,
   focusListId, onFocusHandled,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -319,9 +294,14 @@ export default function Lists({
   const uncheckedIds = unchecked.map(i => i.id)
   const reorder = (ids: string[]) => { if (selectedId) onReorderItems(selectedId, ids) }
   const { containerRef, draggingId, order, start: startDrag } = useDragReorder(uncheckedIds, reorder)
-  // El orden provisional del arrastre; lo que llegue mientras tanto, al final.
-  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i }
-  const pending = [...unchecked].sort((a, b) => rank(a.id) - rank(b.id))
+  const pending = inDragOrder(unchecked, order)
+  const orderedLists = byPosition(lists)
+  const listIds = orderedLists.map(l => l.id)
+  const {
+    containerRef: listsRef, draggingId: draggingListId, order: listOrder, start: startListDrag,
+  } = useDragReorder(listIds, onReorderLists)
+  const sidebarRef = useFlip()
+  const itemsRef = useFlip()
 
   // Detecta la transición pendiente→completa de la lista abierta (ver nota
   // sobre `prevDone` arriba).
@@ -340,19 +320,31 @@ export default function Lists({
         <span className="lists-sidebar-label">Mis listas</span>
       </div>
 
-      <div className="lists-sidebar-scroll">
+      <div className="lists-sidebar-scroll" ref={sidebarRef} data-drag-scroll>
         {lists.length === 0 && (
           <p className="lists-sidebar-empty">Crea tu primera lista abajo</p>
         )}
-        {lists.map(list => {
+        <div ref={listsRef}>
+        {inDragOrder(orderedLists, listOrder).map((list, index) => {
           const items = listItems.filter(i => i.list_id === list.id)
           const done = items.filter(i => i.checked).length
           const active = list.id === selectedId
+          const drag: DragProps | undefined = lists.length > 1 ? {
+            dragging: draggingListId === list.id,
+            onStart: e => startListDrag(list.id, e),
+            onStep: step => {
+              const next = moveId(listIds, list.id, index + step)
+              if (next.join() !== listIds.join()) onReorderLists(next)
+            },
+          } : undefined
           return (
             <div
               key={list.id}
               className={`lists-sidebar-item ${active ? 'lists-sidebar-item--active' : ''}`}
+              data-item-id={list.id}
+              data-dragging={drag?.dragging || undefined}
             >
+              {drag && <DragHandle label={list.title} drag={drag} />}
               <button
                 className="lists-sidebar-item-btn"
                 onClick={() => handleSelectList(list.id)}
@@ -382,6 +374,7 @@ export default function Lists({
             </div>
           )
         })}
+        </div>
       </div>
 
       <form className="lists-new-form" onSubmit={handleCreateList}>
@@ -456,7 +449,7 @@ export default function Lists({
             <p className="lists-celebrate" role="status">🎉 ¡Lista completada!</p>
           )}
 
-          <div className="lists-detail-scroll">
+          <div className="lists-detail-scroll" ref={itemsRef} data-drag-scroll>
             {allSelected.length === 0 && (
               <p className="lists-detail-empty">Añade el primer ítem abajo</p>
             )}
