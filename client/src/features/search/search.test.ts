@@ -12,7 +12,7 @@ const note: Note = {
   created_at: 't', updated_at: 't', last_editor_name: null, last_editor_color: null,
 }
 const list: List = { id: 'l1', room: 'r', title: 'Compra', created_at: 't', last_editor_name: null, last_editor_color: null, edited_at: null }
-const item: ListItem = { id: 'i1', list_id: 'l1', room: 'r', text: 'pasta de dientes', checked: false }
+const item: ListItem = { id: 'i1', list_id: 'l1', room: 'r', text: 'pasta de dientes', checked: false, position: 1 }
 
 const bookmark: Bookmark = {
   id: 'b1', room: 'r', url: 'https://www.tienda.com/zapatillas', title: 'Zapatillas de running', description: 'las mejores del año',

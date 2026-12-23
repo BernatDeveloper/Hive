@@ -147,6 +147,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | room | TEXT | room name (for efficient room-level queries) |
 | text | TEXT | item content |
 | checked | INTEGER | 0/1, converted to boolean on read |
+| position | INTEGER | orden manual dentro de la lista; los nuevos van al final. La migración numera los antiguos por creación |
 | created_at | TEXT | ISO datetime |
 | updated_at | TEXT | ISO datetime |
 
@@ -221,6 +222,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `create-list-item` | `{ room, listId, text, editor_name?, editor_color? }` | `list-item-created` (room broadcast) y a continuación **`list-updated`** con la lista ya con su nueva atribución (`markModified` en `sockets/lists.js`; igual en las demás acciones sobre ítems) |
 | `toggle-list-item` | `{ room, id, checked, editor_name?, editor_color? }` | `list-item-updated` (room broadcast) |
 | `update-list-item` | `{ room, id, text, editor_name?, editor_color? }` | `list-item-updated` (room broadcast) — editar el texto; mismo evento que el toggle, el cliente solo reemplaza el ítem por id |
+| `reorder-list-items` | `{ room, listId, ids, editor_name?, editor_color? }` | `list-items-reordered` (`{ items }`: todos los de la lista con su `position`) + `list-updated`. Los ids de `ids` se reparten los huecos que ya ocupaban; los no incluidos no se mueven. Sin cambios no difunde nada. Last-write-wins |
 | `delete-list-item` | `{ room, id, editor_name?, editor_color? }` | `list-item-deleted` (room broadcast) + `list-updated` + ack `{ undoToken, label }`; el tombstone guarda la atribución anterior de la lista y `undo-delete` la devuelve (con otro `list-updated`) |
 | `clear-completed-items` | `{ room, listId, editor_name?, editor_color? }` | "Vaciar completados": borra de golpe los ítems ya marcados de esa lista. `list-items-deleted` (`{ ids }`, room broadcast) + ack `{ undoToken, label }` (deshace el lote entero con un token) |
 | `create-expense-person` | `{ room, name, color? }` | `expense-person-created` + **ack** `{ status: 'ok', person }`. Nombre ≤40, sin repetir en la sala |

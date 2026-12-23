@@ -1,11 +1,12 @@
 import {
   createList, updateListTitle, deleteList, cloneList, touchList, getListAttribution, countItemsInList,
-  createListItem, toggleListItem, updateListItemText, clearCompletedItems, deleteListItem, belongsToRoom,
+  createListItem, toggleListItem, updateListItemText, reorderListItems, clearCompletedItems, deleteListItem, belongsToRoom,
 } from '../db/index.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
 import { MAX, str } from './validate.js'
+import { LIMITS } from '../config/limits.js'
 import { withinQuota } from './quota.js'
 
 export function registerListHandlers(io, socket) {
@@ -82,6 +83,16 @@ export function registerListHandlers(io, socket) {
     if (!item) return
     broadcast(io, room, 'list-item-updated', item)
     markModified(room, item.list_id, payload)
+  })
+
+  safeAuthedOn(socket, 'reorder-list-items', 'list-error', { message: 'No se pudo reordenar la lista' }, (payload) => {
+    const { room, listId, ids } = payload
+    if (!str(listId, MAX.id) || !belongsToRoom('list', listId, room)) return
+    if (!Array.isArray(ids) || ids.length > LIMITS.maxPerRoom.list_item || !ids.every(id => str(id, MAX.id))) return
+    const items = reorderListItems(listId, ids)
+    if (!items) return
+    broadcast(io, room, 'list-items-reordered', { items })
+    markModified(room, listId, payload)
   })
 
   safeAuthedOn(socket, 'delete-list-item', 'list-error', { message: 'No se pudo eliminar el ítem' }, (payload, ack) => {

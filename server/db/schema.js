@@ -86,6 +86,7 @@ export function createSchema() {
       room TEXT NOT NULL,
       text TEXT NOT NULL,
       checked INTEGER NOT NULL DEFAULT 0,
+      position INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (list_id) REFERENCES list(id) ON DELETE CASCADE

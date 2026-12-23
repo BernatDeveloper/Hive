@@ -127,3 +127,17 @@ test('runMigrations permite avisos de varias salas sin perder las suscripciones 
   db.prepare('DELETE FROM room WHERE name = ?').run('b')
   assert.equal(db.prepare('SELECT COUNT(*) n FROM push_subscription').get().n, 1)
 })
+
+test('runMigrations da posición a los ítems antiguos respetando su orden', () => {
+  db.exec(`CREATE TABLE list_item (
+    id TEXT PRIMARY KEY, list_id TEXT NOT NULL, room TEXT NOT NULL, text TEXT NOT NULL,
+    checked INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`)
+  const insert = db.prepare('INSERT INTO list_item (id, list_id, room, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+  for (const [id, list, at] of [['b', 'l1', '2026-01-02'], ['a', 'l1', '2026-01-01'], ['x', 'l2', '2026-01-03']]) {
+    insert.run(id, list, 'r1', id, at, at)
+  }
+  runMigrations()
+  runMigrations()
+  const rows = db.prepare('SELECT id, position FROM list_item ORDER BY list_id, position').all()
+  assert.deepEqual(rows, [{ id: 'a', position: 1 }, { id: 'b', position: 2 }, { id: 'x', position: 1 }])
+})

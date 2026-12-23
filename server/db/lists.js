@@ -4,7 +4,11 @@ import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
 
 // Formas que espera el cliente (ver client/src/types.ts / contract.test.js) —
 // sin esto, un `SELECT *` se cuela con created_at/updated_at de más.
-const toClientItem = row => ({ id: row.id, list_id: row.list_id, room: row.room, text: row.text, checked: Boolean(row.checked) })
+const toClientItem = row => ({ id: row.id, list_id: row.list_id, room: row.room, text: row.text, checked: Boolean(row.checked), position: row.position })
+
+const ITEM_ORDER = 'position ASC, created_at ASC, rowid ASC'
+const itemRows = listId => db.prepare(`SELECT * FROM list_item WHERE list_id = ? ORDER BY ${ITEM_ORDER}`).all(listId)
+const INSERT_ITEM = 'INSERT OR IGNORE INTO list_item (id, list_id, room, text, checked, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
 
 const toClientList = row => ({
   id: row.id,
@@ -31,7 +35,7 @@ export function getLists(room) {
 }
 
 export function getListItems(room) {
-  return db.prepare('SELECT * FROM list_item WHERE room = ? ORDER BY created_at ASC')
+  return db.prepare(`SELECT * FROM list_item WHERE room = ? ORDER BY ${ITEM_ORDER}`)
     .all(room)
     .map(i => ({ ...i, checked: Boolean(i.checked) }))
 }
@@ -86,8 +90,7 @@ export function restoreList(list, items) {
   db.transaction(() => {
     db.prepare('INSERT OR IGNORE INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(list.id, list.room, list.title, list.created_at, list.updated_at, list.last_editor_name ?? null, list.last_editor_color ?? null, list.edited_at ?? null)
-    const ins = db.prepare('INSERT OR IGNORE INTO list_item (id, list_id, room, text, checked, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    for (const it of items) ins.run(it.id, it.list_id, it.room, it.text, it.checked, it.created_at, it.updated_at)
+    for (const it of items) restoreListItem(it)
   })()
   return toClientList(getListRow(list.id))
 }
@@ -95,10 +98,28 @@ export function restoreList(list, items) {
 export function createListItem(listId, room, text) {
   const id = randomUUID()
   const now = new Date().toISOString()
-  db.prepare(
-    'INSERT INTO list_item (id, list_id, room, text, checked, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)'
-  ).run(id, listId, room, text, now, now)
-  return { id, list_id: listId, room, text, checked: false }
+  // Al final de la lista.
+  const { position } = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS position FROM list_item WHERE list_id = ?').get(listId)
+  db.prepare(INSERT_ITEM).run(id, listId, room, text, 0, position, now, now)
+  return { id, list_id: listId, room, text, checked: false, position }
+}
+
+// Reordena los ítems indicados repartiéndose entre ellos los huecos que ya
+// ocupaban: los que no vienen (completados, o añadidos mientras tanto) no se
+// mueven. Ids repetidos o de otra lista se ignoran. null si nada cambia.
+export function reorderListItems(listId, ids) {
+  const rows = itemRows(listId)
+  const byId = new Map(rows.map(r => [r.id, r]))
+  const wanted = [...new Set(ids)].filter(id => byId.has(id))
+  const moving = new Set(wanted)
+  let next = 0
+  const ordered = rows.map(r => moving.has(r.id) ? byId.get(wanted[next++]) : r)
+  if (ordered.every((r, i) => r === rows[i])) return null
+  // Se renumera la lista entera: tras deshacer un borrado puede haber dos
+  // ítems con la misma posición.
+  const update = db.prepare('UPDATE list_item SET position = ? WHERE id = ?')
+  db.transaction(() => { ordered.forEach((r, i) => update.run(i + 1, r.id)) })()
+  return itemRows(listId).map(toClientItem)
 }
 
 export function toggleListItem(id, checked) {
@@ -122,7 +143,7 @@ export function updateListItemText(id, text) {
 export function cloneList(id, editor) {
   const original = getListRow(id)
   if (!original) return null
-  const items = db.prepare('SELECT * FROM list_item WHERE list_id = ? ORDER BY created_at ASC').all(id)
+  const items = itemRows(id)
   const newId = randomUUID()
   const a = attributionOf(editor)
   const title = `${original.title} (copia)`
@@ -130,11 +151,11 @@ export function cloneList(id, editor) {
   db.transaction(() => {
     db.prepare('INSERT INTO list (id, room, title, created_at, updated_at, last_editor_name, last_editor_color, edited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(newId, original.room, title, a.at, a.at, a.name, a.color, a.at)
-    const ins = db.prepare('INSERT INTO list_item (id, list_id, room, text, checked, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)')
-    for (const it of items) {
+    for (const [index, it] of items.entries()) {
       const itemId = randomUUID()
-      ins.run(itemId, newId, original.room, it.text, a.at, a.at)
-      newItems.push({ id: itemId, list_id: newId, room: original.room, text: it.text, checked: false })
+      const position = index + 1
+      db.prepare(INSERT_ITEM).run(itemId, newId, original.room, it.text, 0, position, a.at, a.at)
+      newItems.push({ id: itemId, list_id: newId, room: original.room, text: it.text, checked: false, position })
     }
   })()
   return { list: toClientList(getListRow(newId)), items: newItems }
@@ -158,6 +179,6 @@ export function deleteListItem(id) {
 }
 
 export function restoreListItem(item) {
-  db.prepare('INSERT OR IGNORE INTO list_item (id, list_id, room, text, checked, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(item.id, item.list_id, item.room, item.text, item.checked, item.created_at, item.updated_at)
+  db.prepare(INSERT_ITEM)
+    .run(item.id, item.list_id, item.room, item.text, item.checked, item.position, item.created_at, item.updated_at)
 }
