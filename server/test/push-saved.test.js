@@ -6,7 +6,7 @@ import { LIMITS } from '../config/limits.js'
 
 let server, socket
 const tokens = {}
-const subscription = { endpoint: 'https://push.example/phone', keys: { p256dh: 'k', auth: 'a' } }
+const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/phone', keys: { p256dh: 'k', auth: 'a' } }
 
 async function makeRoom(name, ip) {
   const creator = connect(server.url, ip)
@@ -55,7 +55,7 @@ test('no da acceso a la sala', async () => {
 test('respeta el cupo de dispositivos de cada sala', async () => {
   const before = LIMITS.maxPerRoom.push_subscription
   LIMITS.maxPerRoom.push_subscription = 1
-  savePushSubscription('ajena', { ...subscription, endpoint: 'https://push.example/otro' })
+  savePushSubscription('ajena', { ...subscription, endpoint: 'https://fcm.googleapis.com/fcm/send/otro' })
   const res = await register([{ name: 'ajena', token: tokens.ajena }, { name: 'casa', token: tokens.casa }])
   LIMITS.maxPerRoom.push_subscription = before
   assert.deepEqual(res, { rooms: ['casa'] }) // casa ya lo tenía: no ocupa cupo

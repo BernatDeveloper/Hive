@@ -14,7 +14,7 @@ after(async () => {
 })
 
 const PASSWORD = 'password-123'
-const ENDPOINT = 'https://push.example/device'
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/device'
 const subscription = { endpoint: ENDPOINT, keys: { p256dh: 'k', auth: 'a' } }
 
 function client() {

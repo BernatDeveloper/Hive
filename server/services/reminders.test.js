@@ -53,7 +53,7 @@ test('reminderPayload: dice lo que falta de verdad y de qué sala es', () => {
 })
 
 const failure = statusCode => Object.assign(new Error('x'), { statusCode })
-const SUB = { endpoint: 'e', p256dh: 'k', auth: 'a' }
+const SUB = { endpoint: 'https://fcm.googleapis.com/fcm/send/e', p256dh: 'k', auth: 'a' }
 
 test('deliver: pide prioridad alta y caducidad, y reintenta los fallos pasajeros', async () => {
   const calls = []

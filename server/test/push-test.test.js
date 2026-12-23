@@ -6,7 +6,7 @@ import { getRoomSubscriptions } from '../db/index.js'
 
 let server, socket
 const sent = []
-const ENDPOINT = 'https://push.example/phone'
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/phone'
 
 before(async () => {
   server = await startTestServer()
@@ -31,7 +31,7 @@ test('test-push: envía solo a este dispositivo', async () => {
 })
 
 test('test-push: un dispositivo no registrado recibe el motivo', async () => {
-  const res = await ask('https://push.example/otro')
+  const res = await ask('https://fcm.googleapis.com/fcm/send/otro')
   assert.equal(res.ok, false)
   assert.match(res.error, /registrado/)
 })

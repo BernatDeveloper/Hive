@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { roomOf, splitByRoom } from './queueRooms'
+import { roomOf, splitByRoom, coalesce } from './queueRooms'
 
 describe('cola por sala', () => {
   const a = { event: 'create-note', payload: { room: 'a' } }
@@ -13,5 +13,20 @@ describe('cola por sala', () => {
   it('separa lo de una sala del resto sin cambiar el orden', () => {
     const a2 = { event: 'toggle-note-pin', payload: { room: 'a' } }
     expect(splitByRoom([a, b, a2], 'a')).toEqual({ matching: [a, a2], rest: [b] })
+  })
+})
+
+describe('coalesce', () => {
+  const save = (id: string, body: string, updated_at: string) =>
+    ({ event: 'update-note', payload: { room: 'a', note: { id, body, updated_at } } })
+
+  it('keeps one queued save per note: latest text on the original version', () => {
+    const queue = [save('1', 'uno', 'v0'), save('2', 'otra', 'v0')]
+    expect(coalesce(queue, save('1', 'uno dos', 'v3'))).toEqual([save('1', 'uno dos', 'v0'), save('2', 'otra', 'v0')])
+  })
+
+  it('appends every other write', () => {
+    const toggle = { event: 'toggle-list-item', payload: { room: 'a', id: '1' } }
+    expect(coalesce([toggle], toggle)).toEqual([toggle, toggle])
   })
 })

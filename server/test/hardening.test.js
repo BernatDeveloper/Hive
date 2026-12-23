@@ -182,7 +182,7 @@ test('create-event: máximo por minuto y socket (cada uno puede ser una serie de
 test('suscripción push: máximo por hora y socket, y cuota por sala (re-suscribir no gasta cupo)', async () => {
   await withQuota('push_subscription', 2, async () => {
     const { s, name } = await authed('10.92.0.10')
-    const sub = n => ({ endpoint: `https://push.example/${name}/${n}`, keys: { p256dh: 'a'.repeat(20), auth: 'b'.repeat(10) } })
+    const sub = n => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${name}/${n}`, keys: { p256dh: 'a'.repeat(20), auth: 'b'.repeat(10) } })
 
     for (const n of [1, 2]) {
       const p = once(s, 'push-subscribed')

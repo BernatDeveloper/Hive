@@ -298,7 +298,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
           <Notes
             notes={notes.notes}
             onCreateNote={notes.createNote}
-            onUpdateNote={notes.updateNote}
+            saver={notes.saver}
             onDeleteNote={(id) => { notes.deleteNote(id).then(undo.offer) }}
             onTogglePin={notes.togglePin}
             focusNoteId={notesFocusId}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import './notes.css'
 import type { Note } from '../../types'
-import type { UpdateNoteResult } from './useNotes'
+import type { NoteSaver } from './noteSaver'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import { parseChecklistLine, toggleChecklistLine, hasChecklistLine } from './checklist'
@@ -9,7 +9,7 @@ import { parseChecklistLine, toggleChecklistLine, hasChecklistLine } from './che
 interface Props {
   notes: Note[]
   onCreateNote: () => void
-  onUpdateNote: (id: string, title: string, body: string, updatedAt: string) => Promise<UpdateNoteResult>
+  saver: NoteSaver
   onDeleteNote: (id: string) => void
   onTogglePin: (id: string, pinned: boolean) => void
   // Abrir una nota desde fuera (búsqueda global); `onFocusHandled` limpia el
@@ -62,11 +62,11 @@ const IconCheckSmall = () => (
   </svg>
 )
 
-export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote, onTogglePin, focusNoteId, onFocusHandled }: Props) {
+export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogglePin, focusNoteId, onFocusHandled }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [localTitle, setLocalTitle] = useState('')
   const [localBody, setLocalBody] = useState('')
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'pending'>('idle')
   const [conflict, setConflict] = useState<Note | null>(null)
   const [mobilePage, setMobilePage] = useState<'notes' | 'detail'>('notes')
   // Mientras el cuerpo no tiene el foco, si hay al menos una línea de
@@ -75,6 +75,9 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
   const [bodyFocused, setBodyFocused] = useState(false)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Lo escrito que el temporizador aún no ha enviado.
+  const unsentRef = useRef<{ id: string; title: string; body: string; base: string } | null>(null)
+  const selectedIdRef = useRef<string | null>(null)
   const prevNotesRef = useRef<Note[]>(notes)
   // Versión (updated_at) + contenido sobre los que se basan las ediciones
   // locales actuales. Avanza al guardar con éxito o al adoptar cambios ajenos;
@@ -92,23 +95,64 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
     prevNotesRef.current = notes
   }, [notes, isMobile])
 
-  // Cargar contenido al cambiar de nota seleccionada.
-  useEffect(() => {
+  // Envía ya lo pendiente: al cambiar de nota, salir del módulo o esconder la app.
+  function flush() {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    if (!selectedId) return
+    const unsent = unsentRef.current
+    if (!unsent) return
+    unsentRef.current = null
+    void send(unsent.id, unsent.title, unsent.body, unsent.base)
+  }
+
+  async function send(id: string, title: string, body: string, base: string) {
+    const res = await saver.save(id, title, body, base)
+    // Si ya se está viendo otra nota, el borrador queda en `saver`.
+    if (selectedIdRef.current !== id) return
+    if (res.status === 'ok' && res.note) {
+      baseRef.current = { updated_at: res.note.updated_at, title: res.note.title, body: res.note.body }
+      setSaveStatus('saved')
+    } else if (res.status === 'conflict' && res.note) {
+      setConflict(res.note)
+      setSaveStatus('idle')
+    } else {
+      setSaveStatus(res.status === 'timeout' ? 'pending' : 'idle')
+    }
+  }
+
+  // Cargar contenido al cambiar de nota seleccionada. Si quedó un borrador sin
+  // confirmar, manda sobre lo que hay en el servidor.
+  useEffect(() => {
+    selectedIdRef.current = selectedId
     const note = notes.find(n => n.id === selectedId)
     if (note) {
+      const draft = saver.draft(note.id)
+      const changedElsewhere = draft !== undefined && saver.resolve(note.id, draft.base) !== note.updated_at
+        && (draft.title !== note.title || draft.body !== note.body)
       // Reset deliberado al cambiar de nota: también reinicia baseRef (la base
       // de la concurrencia optimista), que no puede tocarse durante el render.
       /* eslint-disable react-hooks/set-state-in-effect */
-      setLocalTitle(note.title)
-      setLocalBody(note.body)
+      setLocalTitle(draft?.title ?? note.title)
+      setLocalBody(draft?.body ?? note.body)
+      setConflict(changedElsewhere ? note : null)
       /* eslint-enable react-hooks/set-state-in-effect */
       setSaveStatus('idle')
       setBodyFocused(false)
       baseRef.current = { updated_at: note.updated_at, title: note.title, body: note.body }
     }
+    return flush
   }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    function onHide() {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }) // sin dependencias: `flush` cambia en cada render
 
   // Enfoca el textarea real al entrar en modo edición desde la vista
   // renderizada (ver notes-body-view más abajo).
@@ -124,10 +168,12 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
   useEffect(() => {
     if (!selectedNote || selectedNote.updated_at === baseRef.current.updated_at) return
     const dirty = localTitle !== baseRef.current.title || localBody !== baseRef.current.body
-    if (!dirty) {
+    // Igual a lo que hay en pantalla: es la propia escritura que vuelve.
+    const own = selectedNote.title === localTitle && selectedNote.body === localBody
+    if (!dirty || own) {
       setLocalTitle(selectedNote.title)
       setLocalBody(selectedNote.body)
-      setSaveStatus('idle')
+      setSaveStatus(own && dirty ? 'saved' : 'idle')
       baseRef.current = { updated_at: selectedNote.updated_at, title: selectedNote.title, body: selectedNote.body }
     }
   }, [selectedNote?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,41 +199,36 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
     if (focusNoteId) onFocusHandled?.()
   }, [focusNoteId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Clear pending timer on unmount
-  useEffect(() => () => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-  }, [])
-
   function scheduleSave(title: string, body: string) {
-    if (!selectedId || conflict) return
+    if (!selectedId) return
+    const id = selectedId
+    const base = baseRef.current.updated_at
+    if (conflict) { saver.keep(id, title, body, base); return }
     setSaveStatus('saving')
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    const id = selectedId
-    saveTimerRef.current = setTimeout(async () => {
-      const res = await onUpdateNote(id, title, body, baseRef.current.updated_at)
-      if (res.status === 'ok' && res.note) {
-        if (id === selectedId) {
-          baseRef.current = { updated_at: res.note.updated_at, title, body }
-          setSaveStatus('saved')
-        }
-      } else if (res.status === 'conflict' && res.note) {
-        if (id === selectedId) {
-          setConflict(res.note)
-          setSaveStatus('idle')
-        }
-      } else {
-        if (id === selectedId) setSaveStatus('idle')
-      }
-    }, 600)
+    unsentRef.current = { id, title, body, base }
+    saveTimerRef.current = setTimeout(flush, 600)
   }
 
+  // Conflicto: quedarse con lo de la otra persona…
   function resolveConflict() {
     if (!conflict) return
+    saver.discard(conflict.id)
     setLocalTitle(conflict.title)
     setLocalBody(conflict.body)
     baseRef.current = { updated_at: conflict.updated_at, title: conflict.title, body: conflict.body }
     setConflict(null)
     setSaveStatus('idle')
+  }
+
+  // …o guardar lo propio encima de su versión.
+  function keepMine() {
+    if (!conflict) return
+    saver.discard(conflict.id)
+    baseRef.current = { updated_at: conflict.updated_at, title: conflict.title, body: conflict.body }
+    setConflict(null)
+    setSaveStatus('saving')
+    void send(conflict.id, localTitle, localBody, conflict.updated_at)
   }
 
   function handleTitleChange(val: string) {
@@ -217,6 +258,7 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
   }
 
   function handleDelete(id: string) {
+    flush() // para que "Deshacer" recupere también lo último escrito
     onDeleteNote(id)
     if (id === selectedId) {
       setSelectedId(null)
@@ -312,7 +354,7 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
             />
             {saveStatus !== 'idle' && (
               <span className="notes-save-status">
-                {saveStatus === 'saving' ? 'Guardando…' : 'Guardado'}
+                {saveStatus === 'saving' ? 'Guardando…' : saveStatus === 'saved' ? 'Guardado' : 'Sin enviar'}
               </span>
             )}
             <button
@@ -333,6 +375,9 @@ export default function Notes({ notes, onCreateNote, onUpdateNote, onDeleteNote,
           {showConflict && (
             <div className="notes-conflict" role="alert">
               <span>Otra persona editó esta nota. Tus cambios sin guardar no se han enviado.</span>
+              <button className="btn-secondary" onClick={keepMine}>
+                Guardar lo mío
+              </button>
               <button className="btn-secondary" onClick={resolveConflict}>
                 Cargar la versión actual
               </button>
