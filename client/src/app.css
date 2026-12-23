@@ -26,3 +26,6 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Por encima de cualquier diálogo: el cambio sin guardar está debajo. */
+.update-banner--ask { z-index: 1200; flex-wrap: wrap; }

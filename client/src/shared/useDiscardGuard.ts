@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useBackLayer, BACK_LEVEL } from './useBackLayer'
+import { markUnsaved } from './unsaved'
 
 // Protege lo escrito en un panel: si hay cambios sin guardar, un cierre pide
 // confirmación (ver DiscardDialog) en vez de perderlos.
 export function useDiscardGuard(dirty: boolean, onClose: () => void) {
   const [confirming, setConfirming] = useState(false)
+
+  useEffect(() => (dirty ? markUnsaved() : undefined), [dirty])
 
   // "Atrás": con la pregunta abierta la retira; con cambios, pregunta.
   useBackLayer(true, BACK_LEVEL.dialog, () => {

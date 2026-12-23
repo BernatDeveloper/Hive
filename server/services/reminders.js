@@ -40,9 +40,13 @@ function reminderBody(msLeft) {
   return `Empieza en ${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`
 }
 
+// Al tocar el aviso se abre ese evento. Va en el fragmento (#) para que la sala
+// no llegue a los logs de quien sirve la app.
+const eventUrl = ev => `/#${new URLSearchParams({ room: ev.room, event: ev.id })}`
+
 // Con avisos en varias salas, hace falta saber de cuál es cada uno.
 export function reminderPayload(ev, start, now) {
-  return { title: ev.title, body: `${reminderBody(start - now)} · ${ev.room}`, url: '/', eventId: ev.id }
+  return { title: ev.title, body: `${reminderBody(start - now)} · ${ev.room}`, url: eventUrl(ev), eventId: ev.id }
 }
 
 // Objeto para que los tests sustituyan el envío real.
