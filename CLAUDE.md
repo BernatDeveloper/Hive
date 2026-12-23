@@ -626,6 +626,7 @@ pages/          PrivacyPage, NotFoundPage + pages.css (independientes de la sala
 pwa.ts          useServiceWorkerUpdate(): registra el SW, detecta versión en espera, apply() = skipWaiting + reload
 app.css         estilos del banner de actualización
 shared/
+  ErrorBoundary.tsx + error-boundary.css   «Algo ha fallado» en vez de pantalla en blanco si algo falla al pintar (+ ErrorBoundary.test.tsx). Dos niveles: en `Dashboard` envuelve el módulo abierto ("Volver" + "Recargar"; `key={activeModule}` lo reinicia al cambiar) y en `main.tsx` toda la app ("Recargar"). No captura errores de eventos ni asíncronos, y no avisa a nadie (no hay registro de errores del cliente)
   order.ts (orden por `position`, mover y aplicar en cliente; puro) + order.test.ts
   useDragReorder.ts + DragHandle.tsx + drag.css   arrastre desde un asa (ratón y táctil; flechas con el asa enfocada) de ítems pendientes, listas, notas (dentro de fijadas o del resto) y marcadores (tarjetas o filas; con filtros se reordenan entre sí los visibles). La fila sigue al puntero; las filas se marcan con `data-item-id`
   useFlip.ts   las filas `[data-item-id]` que cambian de sitio se deslizan (respeta `prefers-reduced-motion`)
@@ -747,11 +748,11 @@ test/
   lleva `verifyDepsBeforeRun: false` porque el chequeo previo de pnpm 11 en Windows
   falla con `ERR_PNPM_IGNORED_BUILDS` de better-sqlite3 aunque el `.node` ya exista.
 - **Tests del cliente** (Vitest): `cd client && pnpm test`. Cubren lógica pura
-  (la excepción de componente es `Notes.test.tsx`): `dateUtils.test.ts`, `ics.test.ts`,
+  (las excepciones de componente son `Notes.test.tsx` y `ErrorBoundary.test.tsx`): `dateUtils.test.ts`, `ics.test.ts`,
   `password-strength.test.ts`, `color.test.ts`, `relativeTime.test.ts`,
   `checklist.test.ts`, `noteSaver.test.ts`, `search.test.ts`, `bookmarkUtils.test.ts`, `money.test.ts`, `balances.test.ts`, `accounts.test.ts`, `summary.test.ts`, `recurrence.test.ts`, `session.test.ts`, `shareTarget.test.ts`, `listActivity.test.ts`, `dueDate.test.ts`, `dueEntries.test.ts`, `inviteLink.test.ts`, `qrPath.test.ts`.
   `vite.config.ts` declara `test.environment: 'node'` (no hace falta DOM para
-  estos) — las excepciones son `identity.test.ts` y `Notes.test.tsx`, que necesitan
+  estos) — las excepciones son `identity.test.ts`, `Notes.test.tsx` y `ErrorBoundary.test.tsx`, que necesitan
   DOM y por eso fijan `// @vitest-environment jsdom` en su propia cabecera.
 
 - **Errores de handler:** cada handler se registra con `safeOn`/`safeAuthedOn`; una
