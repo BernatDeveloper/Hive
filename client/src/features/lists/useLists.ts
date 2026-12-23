@@ -79,6 +79,11 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
     createItem: (listId: string, text: string) => emitWrite('create-list-item', { room, listId, text, ...who() }),
     toggleItem: (id: string, checked: boolean) => emitWrite('toggle-list-item', { room, id, checked, ...who() }),
     updateItemText: (id: string, text: string) => emitWrite('update-list-item', { room, id, text, ...who() }),
+    // Optimista: sin conexión la fecha se ve al momento y se envía al volver.
+    setItemDue: (id: string, due_date: string | null) => {
+      setListItems(prev => prev.map(i => i.id === id ? { ...i, due_date } : i))
+      emitWrite('set-list-item-due', { room, id, due_date, ...who() })
+    },
     reorderItems: (listId: string, ids: string[]) => {
       setListItems(prev => applyOrder(prev, ids, i => i.list_id === listId))
       emitWrite('reorder-list-items', { room, listId, ids, ...who() })

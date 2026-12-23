@@ -4,6 +4,9 @@ import type { List, ListItem } from '../../types'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { readableTextColor } from '../../shared/color'
 import { listActivityText } from './listActivity'
+import { dueLabel, isCommittableDay } from './dueDate'
+import { todayDateStr } from '../calendar/dateUtils'
+import DateField from '../../shared/DateField'
 import { byPosition, moveId } from '../../shared/order'
 import { useDragReorder, inDragOrder } from '../../shared/useDragReorder'
 import { useFlip } from '../../shared/useFlip'
@@ -20,6 +23,7 @@ interface Props {
   onCreateItem: (listId: string, text: string) => void
   onToggleItem: (id: string, checked: boolean) => void
   onUpdateItemText: (id: string, text: string) => void
+  onSetItemDue: (id: string, due: string | null) => void
   onDeleteItem: (id: string) => void
   onClearCompleted: (listId: string) => void
   onReorderItems: (listId: string, ids: string[]) => void
@@ -42,6 +46,13 @@ const IconTrash = () => (
     <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
     <path d="M10 11v6M14 11v6"/>
     <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+  </svg>
+)
+
+const IconDue = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="18" rx="2"/>
+    <path d="M16 2v4M8 2v4M3 10h18"/>
   </svg>
 )
 
@@ -102,8 +113,37 @@ interface ItemRowProps {
   onCancelEdit: () => void
   onToggle: () => void
   onDelete: () => void
+  today: string
+  dueOpen: boolean
+  onToggleDue: () => void
+  onSetDue: (due: string | null) => void
   // Solo en pendientes, y solo si hay más de uno.
   drag?: DragProps
+}
+
+// Panel bajo el ítem para poner, cambiar o quitar su fecha límite.
+function DuePanel({ value, onSet, onClose }: { value: string; onSet: (due: string | null) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(value)
+  const isTop = useBackLayer(true, BACK_LEVEL.popover, onClose)
+  return (
+    <div className="lists-due-panel" onKeyDown={e => { if (e.key === 'Escape' && isTop()) onClose() }}>
+      <label className="lists-due-panel-field">
+        Fecha límite
+        <DateField
+          type="date"
+          value={draft}
+          onChange={v => {
+            setDraft(v)
+            if (isCommittableDay(v)) onSet(v)
+          }}
+        />
+      </label>
+      {value && (
+        <button type="button" className="lists-clear-btn" onClick={() => { onSet(null); onClose() }}>Quitar</button>
+      )}
+      <button type="button" className="lists-clear-btn" onClick={onClose}>Listo</button>
+    </div>
+  )
 }
 
 // Fila de ítem: toque en el texto = marcar/desmarcar (como siempre); el lápiz
@@ -111,8 +151,10 @@ interface ItemRowProps {
 // foco guarda, Escape descarta). El check tiene un pequeño "pop" al marcarse
 // (ver .lists-check--on en lists.css). Editar/eliminar están siempre
 // visibles (no solo al hover: en táctil no hay hover y quedaban invisibles).
-function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCommitEdit, onCancelEdit, onToggle, onDelete, drag }: ItemRowProps) {
+function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCommitEdit, onCancelEdit, onToggle, onDelete, today, dueOpen, onToggleDue, onSetDue, drag }: ItemRowProps) {
+  const due = item.due_date ? dueLabel(item.due_date, today, item.checked) : null
   return (
+    <>
     <div
       className={`lists-item-row${item.checked ? ' lists-item-row--checked' : ''}${drag?.dragging ? ' lists-item-row--dragging' : ''}`}
       data-item-id={item.id}
@@ -140,12 +182,25 @@ function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCom
         />
       ) : (
         <>
-          <span
-            className={`lists-item-text${item.checked ? ' lists-item-text--done' : ''}`}
-            onClick={onToggle}
-          >
-            {item.text}
+          <span className="lists-item-main" onClick={onToggle}>
+            <span className={`lists-item-text${item.checked ? ' lists-item-text--done' : ''}`}>
+              {item.text}
+            </span>
+            {due && (
+              <span className={`lists-item-due${due.overdue ? ' lists-item-due--overdue' : ''}`}>
+                {due.text}
+                {due.overdue && <span className="lists-sr-only"> (vencido)</span>}
+              </span>
+            )}
           </span>
+          <button
+            className={`lists-edit-btn${dueOpen ? ' lists-edit-btn--open' : ''}`}
+            onClick={onToggleDue}
+            aria-expanded={dueOpen}
+            aria-label={due ? 'Cambiar fecha límite' : 'Poner fecha límite'}
+          >
+            <IconDue />
+          </button>
           <button className="lists-edit-btn" onClick={onStartEdit} aria-label="Editar ítem">
             <IconEdit />
           </button>
@@ -155,12 +210,14 @@ function ItemRow({ item, editing, editText, onStartEdit, onEditTextChange, onCom
         </>
       )}
     </div>
+    {dueOpen && <DuePanel value={item.due_date ?? ''} onSet={onSetDue} onClose={onToggleDue} />}
+    </>
   )
 }
 
 export default function Lists({
   lists, listItems, onCreateList, onUpdateListTitle, onDeleteList, onCloneList,
-  onCreateItem, onToggleItem, onUpdateItemText, onDeleteItem, onClearCompleted, onReorderItems, onReorderLists,
+  onCreateItem, onToggleItem, onUpdateItemText, onSetItemDue, onDeleteItem, onClearCompleted, onReorderItems, onReorderLists,
   focusListId, onFocusHandled,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -169,6 +226,7 @@ export default function Lists({
   const [titleDraft, setTitleDraft] = useState('')
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
+  const [dueItemId, setDueItemId] = useState<string | null>(null)
   const [mobilePage, setMobilePage] = useState<'lists' | 'detail'>('lists')
   // Para la celebración al completar: recuerda si cada lista estaba "ya
   // completa" la última vez que se evaluó, de forma que solo se celebre la
@@ -286,6 +344,14 @@ export default function Lists({
   function handleCloneList(id: string) {
     onCloneList(id)
   }
+
+  const today = todayDateStr()
+  const dueProps = (item: ListItem) => ({
+    today,
+    dueOpen: dueItemId === item.id,
+    onToggleDue: () => setDueItemId(open => open === item.id ? null : item.id),
+    onSetDue: (due: string | null) => onSetItemDue(item.id, due),
+  })
 
   const selectedList = lists.find(l => l.id === selectedId) ?? null
   const allSelected = byPosition(listItems.filter(i => i.list_id === selectedId))
@@ -467,6 +533,7 @@ export default function Lists({
                   onCancelEdit={cancelEditItem}
                   onToggle={() => handleToggleItem(item)}
                   onDelete={() => handleDeleteItem(item.id)}
+                  {...dueProps(item)}
                   drag={pending.length > 1 ? {
                     dragging: draggingId === item.id,
                     onStart: e => startDrag(item.id, e),
@@ -504,6 +571,7 @@ export default function Lists({
                     onCancelEdit={cancelEditItem}
                     onToggle={() => handleToggleItem(item)}
                     onDelete={() => handleDeleteItem(item.id)}
+                  {...dueProps(item)}
                   />
                 ))}
               </>

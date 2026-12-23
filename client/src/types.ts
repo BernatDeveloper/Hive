@@ -71,6 +71,7 @@ export interface ListItem {
   text: string
   checked: boolean
   position: number   // orden manual dentro de su lista
+  due_date: string | null   // fecha límite YYYY-MM-DD
 }
 
 // Estado de la descarga de título/imagen del enlace (la hace el servidor en
