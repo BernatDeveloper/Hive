@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import './notes.css'
 import type { Note } from '../../types'
 import { byPosition, moveId } from '../../shared/order'
@@ -11,6 +12,8 @@ import { formatRelativeTime } from '../../shared/relativeTime'
 import { toggleChecklistLine } from './checklist'
 import { hasFormatting, previewText } from './markdown'
 import NoteView from './NoteView'
+import FormatBar from './FormatBar'
+import { applyFormat, type Format } from './format'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -251,6 +254,17 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
     handleBodyChange(lines.join('\n'))
   }
 
+  function formatBody(format: Format) {
+    const area = bodyRef.current
+    if (!area) return
+    const edit = applyFormat(localBody, area.selectionStart, area.selectionEnd, format)
+    // Con el foco puesto antes de cambiar el texto, una nota que pasa a tener
+    // formato no salta a la vista renderizada.
+    area.focus()
+    flushSync(() => handleBodyChange(edit.text))
+    area.setSelectionRange(edit.start, edit.end)
+  }
+
   function enterBodyEdit() {
     setBodyFocused(true)
   }
@@ -419,15 +433,21 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
           )}
 
           {(bodyFocused || !formatted) ? (
-            <textarea
-              ref={bodyRef}
-              className="notes-body"
-              value={localBody}
-              onChange={e => handleBodyChange(e.target.value)}
+            <div
+              className="notes-editor"
+              // El foco puede pasar del texto a la barra (con teclado) sin salir.
               onFocus={() => setBodyFocused(true)}
-              onBlur={() => setBodyFocused(false)}
-              placeholder="Empieza a escribir…"
-            />
+              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setBodyFocused(false) }}
+            >
+              <FormatBar onFormat={formatBody} />
+              <textarea
+                ref={bodyRef}
+                className="notes-body"
+                value={localBody}
+                onChange={e => handleBodyChange(e.target.value)}
+                placeholder="Empieza a escribir…"
+              />
+            </div>
           ) : (
             <NoteView body={localBody} onToggle={toggleChecklistAt} onEdit={enterBodyEdit} />
           )}
