@@ -9,7 +9,7 @@ import type { NoteSaver } from './noteSaver'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import { toggleChecklistLine } from './checklist'
-import { hasFormatting } from './markdown'
+import { hasFormatting, previewText } from './markdown'
 import NoteView from './NoteView'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
@@ -297,6 +297,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
               if (next.join() !== ids.join()) onReorderNotes(next)
             },
           } : undefined
+          const preview = previewText(note.body)
           return (
             <div
               key={note.id}
@@ -318,10 +319,8 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
                 onClick={() => selectNote(note.id)}
               >
                 <span className="notes-sidebar-item-title">{note.title || 'Sin título'}</span>
-                {note.body && (
-                  <span className="notes-sidebar-item-preview">
-                    {note.body.slice(0, 60).replace(/\n/g, ' ')}
-                  </span>
+                {preview && (
+                  <span className="notes-sidebar-item-preview">{preview}</span>
                 )}
               </button>
               <button

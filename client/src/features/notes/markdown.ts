@@ -86,3 +86,25 @@ export function hasFormatting(body: string): boolean {
     return line.type !== 'text' || line.content.some(part => part.type !== 'text')
   })
 }
+
+const PREVIEW_LENGTH = 60
+
+function inlineText(parts: Inline[]): string {
+  return parts.map(part => 'content' in part ? inlineText(part.content) : part.text).join('')
+}
+
+// Principio de la nota sin símbolos de formato, para la lista y la búsqueda.
+export function previewText(body: string): string {
+  let out = ''
+  for (const raw of body.split('\n')) {
+    // Se recorta antes de interpretar: la lista se pinta a menudo y una línea
+    // puede ser enorme. 2600 deja entero el enlace más largo que se reconoce.
+    const line = parseLine(raw.slice(0, 2600))
+    const content = inlineText(line.content).trim()
+    if (!content) continue
+    const text = line.type === 'number' ? `${line.marker} ${content}` : content
+    out = out ? `${out} ${text}` : text
+    if (out.length >= PREVIEW_LENGTH) break
+  }
+  return out.slice(0, PREVIEW_LENGTH)
+}
