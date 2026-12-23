@@ -13,7 +13,7 @@ import { toggleChecklistLine } from './checklist'
 import { hasFormatting, previewText } from './markdown'
 import NoteView from './NoteView'
 import FormatBar from './FormatBar'
-import { applyFormat, type Format } from './format'
+import { applyFormat, continueList, type Edit, type Format } from './format'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -261,8 +261,22 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
     // Con el foco puesto antes de cambiar el texto, una nota que pasa a tener
     // formato no salta a la vista renderizada.
     area.focus()
+    applyEdit(area, edit)
+  }
+
+  function applyEdit(area: HTMLTextAreaElement, edit: Edit) {
     flushSync(() => handleBodyChange(edit.text))
     area.setSelectionRange(edit.start, edit.end)
+  }
+
+  // Se mira el tipo de entrada y no la tecla: muchos teclados de móvil no
+  // dicen cuál se ha pulsado.
+  function handleBodyInput(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    const area = e.target
+    const lineBreak = (e.nativeEvent as InputEvent).inputType === 'insertLineBreak'
+    const edit = lineBreak ? continueList(area.value, area.selectionStart) : null
+    if (edit) applyEdit(area, edit)
+    else handleBodyChange(area.value)
   }
 
   function enterBodyEdit() {
@@ -444,7 +458,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
                 ref={bodyRef}
                 className="notes-body"
                 value={localBody}
-                onChange={e => handleBodyChange(e.target.value)}
+                onChange={handleBodyInput}
                 placeholder="Empieza a escribir…"
               />
             </div>

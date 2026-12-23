@@ -76,3 +76,18 @@ describe('Notes format toolbar', () => {
     expect(send).toHaveBeenLastCalledWith('1', 't', '- [ ] pan', 'v0')
   })
 })
+
+describe('Notes list continuation', () => {
+  it('adds the checkbox after a line break typed on the keyboard', () => {
+    const send = vi.fn(async (): Promise<SaveResult> => ({ status: 'timeout' }))
+    const m = mount(send)
+    act(() => m.area().focus())
+    m.type('- [ ] pan')
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(m.area(), '- [ ] pan\n')
+      m.area().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }))
+    })
+    expect(m.area().value).toBe('- [ ] pan\n- [ ] ')
+    expect(m.area().selectionStart).toBe(16)
+  })
+})

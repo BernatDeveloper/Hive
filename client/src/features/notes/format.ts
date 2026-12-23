@@ -129,3 +129,27 @@ function toggleBold(text: string, start: number, end: number): Edit {
 export function applyFormat(text: string, start: number, end: number, format: Format): Edit {
   return format === 'bold' ? toggleBold(text, start, end) : toggleLines(text, start, end, format)
 }
+
+// Tras un salto de línea (ya escrito, con el cursor en `pos`): repite la marca
+// de lista en la línea nueva, o la quita si el elemento estaba vacío. Null si
+// no hay nada que hacer.
+export function continueList(text: string, pos: number): Edit | null {
+  const from = pos < 2 ? 0 : text.lastIndexOf('\n', pos - 2) + 1
+  const before = text.slice(from, pos - 1)
+  const newline = text.indexOf('\n', pos)
+  const to = newline === -1 ? text.length : newline
+  const rest = text.slice(pos, to)
+
+  // La marca se busca en la línea entera de antes de partirla.
+  const match = /^(\s*)(?:([-*])\s(\[[ xX]\]\s)?|(\d{1,3})([.)])\s)/.exec(before + rest)
+  if (!match) return null
+  const [marker, indent, bullet, box, number, delimiter] = match
+  if (before.length < marker.length) return null
+
+  if (before.length === marker.length && !rest) {
+    return { text: text.slice(0, from) + text.slice(to), start: from, end: from }
+  }
+  const next = indent + (bullet ? `${bullet} ${box ? '[ ] ' : ''}` : `${Number(number) + 1}${delimiter} `)
+  const at = pos + next.length
+  return { text: text.slice(0, pos) + next + rest.trimStart() + text.slice(to), start: at, end: at }
+}
