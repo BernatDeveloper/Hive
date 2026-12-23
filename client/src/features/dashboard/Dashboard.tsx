@@ -315,6 +315,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
             onCreateItem={lists.createItem}
             onToggleItem={lists.toggleItem}
             onUpdateItemText={lists.updateItemText}
+            onSetItemDue={lists.setItemDue}
             onDeleteItem={(id) => { lists.deleteItem(id).then(undo.offer) }}
             onClearCompleted={(listId) => { lists.clearCompleted(listId).then(undo.offer) }}
             onReorderItems={lists.reorderItems}

@@ -3,7 +3,7 @@ import type { ListItem } from '../types'
 import { applyOrder, byPosition, moveId } from './order'
 
 const item = (id: string, position: number, list_id = 'l'): ListItem =>
-  ({ id, list_id, room: 'r', text: id, checked: false, position })
+  ({ id, list_id, room: 'r', text: id, checked: false, position, due_date: null })
 const ids = (items: ListItem[]) => byPosition(items).map(i => i.id)
 
 describe('order', () => {
