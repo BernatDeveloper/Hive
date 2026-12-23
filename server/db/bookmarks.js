@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
+import { applyManualOrder } from './order.js'
 
 import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
 
@@ -55,6 +56,7 @@ const toClient = row => ({
   preview_status: row.preview_status,
   added_by_name: row.added_by_name,
   added_by_color: row.added_by_color,
+  position: row.position,
   created_at: row.created_at,
   updated_at: row.updated_at,
   last_editor_name: row.last_editor_name ?? null,
@@ -64,8 +66,14 @@ const toClient = row => ({
 
 const getRow = id => db.prepare('SELECT * FROM bookmark WHERE id = ?').get(id)
 
+const bookmarkRows = room => db.prepare('SELECT * FROM bookmark WHERE room = ? ORDER BY position ASC, created_at DESC, rowid DESC').all(room)
+
 export function getBookmarks(room) {
-  return db.prepare('SELECT * FROM bookmark WHERE room = ? ORDER BY created_at DESC').all(room).map(toClient)
+  return bookmarkRows(room).map(toClient)
+}
+
+export function reorderBookmarks(room, ids) {
+  return applyManualOrder('bookmark', bookmarkRows(room), ids)
 }
 
 export function getBookmark(id) {
@@ -76,10 +84,12 @@ export function getBookmark(id) {
 export function createBookmark(room, url, editorName, editorColor) {
   const id = randomUUID()
   const now = new Date().toISOString()
+  // Los nuevos, arriba.
+  const { position } = db.prepare('SELECT COALESCE(MIN(position), 1) - 1 AS position FROM bookmark WHERE room = ?').get(room)
   db.prepare(`
-    INSERT INTO bookmark (id, room, url, title, description, image, site_name, tags, favorite, seen, preview_status, added_by_name, added_by_color, created_at, updated_at)
-    VALUES (?, ?, ?, ?, '', NULL, NULL, '[]', 0, 0, 'pending', ?, ?, ?, ?)
-  `).run(id, room, url, placeholderTitle(url), sanitizeEditorName(editorName), sanitizeEditorColor(editorColor), now, now)
+    INSERT INTO bookmark (id, room, url, title, description, image, site_name, tags, favorite, seen, preview_status, added_by_name, added_by_color, created_at, updated_at, position)
+    VALUES (?, ?, ?, ?, '', NULL, NULL, '[]', 0, 0, 'pending', ?, ?, ?, ?, ?)
+  `).run(id, room, url, placeholderTitle(url), sanitizeEditorName(editorName), sanitizeEditorColor(editorColor), now, now, position)
   return toClient(getRow(id))
 }
 
@@ -236,8 +246,8 @@ export function deleteBookmark(id) {
 
 export function restoreBookmark(row) {
   db.prepare(`
-    INSERT OR IGNORE INTO bookmark (id, room, url, title, description, image, site_name, tags, favorite, seen, preview_status, added_by_name, added_by_color, created_at, updated_at, last_editor_name, last_editor_color, edited_at)
-    VALUES (@id, @room, @url, @title, @description, @image, @site_name, @tags, @favorite, @seen, @preview_status, @added_by_name, @added_by_color, @created_at, @updated_at, @last_editor_name, @last_editor_color, @edited_at)
-  `).run({ ...row, preview_status: row.preview_status === 'pending' ? 'failed' : row.preview_status })
+    INSERT OR IGNORE INTO bookmark (id, room, url, title, description, image, site_name, tags, favorite, seen, preview_status, added_by_name, added_by_color, created_at, updated_at, last_editor_name, last_editor_color, edited_at, position)
+    VALUES (@id, @room, @url, @title, @description, @image, @site_name, @tags, @favorite, @seen, @preview_status, @added_by_name, @added_by_color, @created_at, @updated_at, @last_editor_name, @last_editor_color, @edited_at, @position)
+  `).run({ position: null, ...row, preview_status: row.preview_status === 'pending' ? 'failed' : row.preview_status })
   return toClient(getRow(row.id))
 }

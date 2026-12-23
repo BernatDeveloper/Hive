@@ -4,10 +4,12 @@ import { formatRelativeTime } from '../../shared/relativeTime'
 import { activityText, bookmarkActivity, domainHue, faviconUrl, getDomain } from './bookmarkUtils'
 import { copyText } from './copyText'
 import BookmarkMenu from './BookmarkMenu'
+import DragHandle, { type DragProps } from '../../shared/DragHandle'
 import { IconCheck, IconCheckCircle, IconStar } from './BookmarkIcons'
 
 interface Props {
   bookmark: Bookmark
+  drag?: DragProps
   highlighted: boolean
   onToggleFavorite: () => void
   onToggleSeen: () => void
@@ -20,7 +22,7 @@ interface Props {
 // (sitio · etiquetas · cuándo). Todo lo demás (favorito, visto, copiar,
 // editar, eliminar…) va en el menú "⋯" de la derecha.
 export default function BookmarkRow({
-  bookmark: b, highlighted, onToggleFavorite, onToggleSeen, onEdit, onDelete, onRefreshPreview,
+  bookmark: b, drag, highlighted, onToggleFavorite, onToggleSeen, onEdit, onDelete, onRefreshPreview,
 }: Props) {
   const [failedFavicon, setFailedFavicon] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -49,7 +51,10 @@ export default function BookmarkRow({
         highlighted ? 'bookmark-row--highlight' : '',
       ].filter(Boolean).join(' ')}
       data-bookmark-id={b.id}
+      data-item-id={b.id}
+      data-dragging={drag?.dragging || undefined}
     >
+      {drag && <DragHandle label={b.title} drag={drag} />}
       <a className="bookmark-row-main" href={b.url} target="_blank" rel="noopener noreferrer">
         <span className="bookmark-row-icon" style={{ background: `hsl(${hue} 70% 94%)`, color: `hsl(${hue} 60% 38%)` }}>
           {favicon && !failedFavicon ? (

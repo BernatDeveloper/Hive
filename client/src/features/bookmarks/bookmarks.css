@@ -902,3 +902,11 @@
   white-space: nowrap;
 }
 .share-dialog-note { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+/* ─── Arrastrar para reordenar ─── */
+.bookmark-card[data-entered] { animation: none; }
+.bookmark-card--highlight[data-entered] { animation: bookmarkFlash 1.8s ease-out; }
+.bookmark-card[data-dragging] { border-radius: var(--radius-lg); }
+.bookmark-card .drag-handle { align-self: center; width: 28px; height: 30px; }
+.bookmark-row .drag-handle { padding-left: 0.3rem; width: 26px; }
+.bookmark-row .drag-handle + .bookmark-row-main { padding-left: 0.3rem; }

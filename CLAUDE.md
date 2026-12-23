@@ -158,6 +158,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 |--------|------|-------|
 | id | TEXT PK | UUID generated on server |
 | room | TEXT FK→room.name | ON DELETE CASCADE |
+| position | INTEGER | orden manual en la sala; los nuevos arriba. Editar, favorito o visto no lo mueven |
 | url | TEXT | siempre http(s), ≤2048; se normaliza (sin esquema → `https://`) |
 | title | TEXT | al guardar es el dominio sin `www.` (provisional, `placeholderTitle`); la vista previa lo sustituye por el título real **solo si sigue siendo ese provisional** |
 | description | TEXT | default ''; la vista previa la rellena solo si está vacía (lo que escribió una persona manda) |
@@ -227,7 +228,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `reorder-list-items` | `{ room, listId, ids, editor_name?, editor_color? }` | `list-items-reordered` (`{ items }`: todos los de la lista con su `position`) + `list-updated`. Los ids de `ids` se reparten los huecos que ya ocupaban; los no incluidos no se mueven. Sin cambios no difunde nada. Last-write-wins |
 | `delete-list-item` | `{ room, id, editor_name?, editor_color? }` | `list-item-deleted` (room broadcast) + `list-updated` + ack `{ undoToken, label }`; el tombstone guarda la atribución anterior de la lista y `undo-delete` la devuelve (con otro `list-updated`) |
 | `clear-completed-items` | `{ room, listId, editor_name?, editor_color? }` | "Vaciar completados": borra de golpe los ítems ya marcados de esa lista. `list-items-deleted` (`{ ids }`, room broadcast) + ack `{ undoToken, label }` (deshace el lote entero con un token) |
-| `reorder-lists` / `reorder-notes` | `{ room, ids }` | `lists-reordered` / `notes-reordered` (`{ positions: { id, position }[] }`, room broadcast). Igual que `reorder-list-items`: los ids se reparten los huecos que ocupaban (`db/order.js`). No cuenta como edición. Sin cambios no difunde nada |
+| `reorder-lists` / `reorder-notes` / `reorder-bookmarks` | `{ room, ids }` | `lists-reordered` / `notes-reordered` / `bookmarks-reordered` (`{ positions: { id, position }[] }`, room broadcast). Igual que `reorder-list-items`: los ids se reparten los huecos que ocupaban (`db/order.js`). No cuenta como edición. Sin cambios no difunde nada |
 | `create-expense-person` | `{ room, name, color? }` | `expense-person-created` + **ack** `{ status: 'ok', person }`. Nombre ≤40, sin repetir en la sala |
 | `update-expense-person` | `{ room, id, name?, archived? }` | `expense-person-updated` + **ack**. Una archivada no entra en gastos nuevos, pero sí en pagos (para saldar) |
 | `delete-expense-person` | `{ room, id }` | `expense-person-deleted` (`id`) y `expense-account-updated` de las cuentas de las que sale + **ack** `ok` / `not-found` / `invalid` (con `message`). `access-granted` lleva `expensePersonDelete: true` |
@@ -616,7 +617,7 @@ pwa.ts          useServiceWorkerUpdate(): registra el SW, detecta versión en es
 app.css         estilos del banner de actualización
 shared/
   order.ts (orden por `position`, mover y aplicar en cliente; puro) + order.test.ts
-  useDragReorder.ts + DragHandle.tsx + drag.css   arrastre desde un asa (ratón y táctil; flechas con el asa enfocada) de ítems pendientes, listas y notas (dentro de fijadas o del resto). La fila sigue al puntero; las filas se marcan con `data-item-id` y el scroll con `data-drag-scroll`
+  useDragReorder.ts + DragHandle.tsx + drag.css   arrastre desde un asa (ratón y táctil; flechas con el asa enfocada) de ítems pendientes, listas, notas (dentro de fijadas o del resto) y marcadores (tarjetas o filas; con filtros se reordenan entre sí los visibles). La fila sigue al puntero; las filas se marcan con `data-item-id`
   useFlip.ts   las filas `[data-item-id]` que cambian de sitio se deslizan (respeta `prefers-reduced-motion`)
   modal.css     estilos base del modal (usado por EventModal y RoomSettings; `.modal-close` = botón "×" arriba a la derecha, además de tocar fuera; en móvil es una hoja inferior con `.modal-drag-handle` — ver useSwipeToDismiss)
   useSwipeToDismiss.ts   hook (móvil): deslizar hacia abajo desde cualquier punto del panel lo cierra; devuelve el ref del panel. Si algo está desplazado por encima, primero se hace scroll (el handle arrastra siempre); no actúa sobre un campo enfocado. Lo usan los 7 paneles inferiores, incluida la búsqueda global. Listeners nativos porque `touchmove` de React es pasivo

@@ -156,3 +156,14 @@ test('numera las listas y las notas anteriores al orden manual sin cambiar el qu
   assert.deepEqual(positions('list'), ['a1', 'b2', 'x1'])
   assert.deepEqual(positions('note'), ['b1', 'a2', 'x1'])
 })
+
+test('numera los marcadores anteriores al orden manual con los más nuevos arriba', () => {
+  db.exec('DROP TABLE IF EXISTS bookmark')
+  db.exec('CREATE TABLE bookmark (id TEXT PRIMARY KEY, room TEXT, created_at TEXT)')
+  for (const [id, at] of [['viejo', '2026-01-01'], ['nuevo', '2026-02-01']]) {
+    db.prepare('INSERT INTO bookmark VALUES (?, ?, ?)').run(id, 'r', at)
+  }
+  runMigrations()
+  runMigrations()
+  assert.deepEqual(db.prepare('SELECT id FROM bookmark ORDER BY position').all().map(r => r.id), ['nuevo', 'viejo'])
+})

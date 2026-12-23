@@ -106,4 +106,5 @@ export function runMigrations() {
   addPositions('list_item', 'list_id', 'created_at, rowid')
   addPositions('list', 'room', 'created_at, rowid')
   addPositions('note', 'room', 'updated_at DESC, rowid')
+  addPositions('bookmark', 'room', 'created_at DESC, rowid DESC')
 }

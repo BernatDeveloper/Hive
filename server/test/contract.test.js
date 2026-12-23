@@ -13,7 +13,7 @@ const ROOM_KEYS = ['name', 'created_at', 'timezone', 'primary_color', 'backgroun
 const LIST_KEYS = ['id', 'room', 'title', 'created_at', 'position', 'last_editor_name', 'last_editor_color', 'edited_at']
 const LIST_ITEM_KEYS = ['id', 'list_id', 'room', 'text', 'checked', 'position']
 const NOTE_KEYS = ['id', 'room', 'title', 'body', 'pinned', 'position', 'created_at', 'updated_at', 'last_editor_name', 'last_editor_color']
-const BOOKMARK_KEYS = ['id', 'room', 'url', 'title', 'description', 'image', 'site_name', 'tags', 'favorite', 'seen', 'preview_status', 'added_by_name', 'added_by_color', 'created_at', 'updated_at', 'last_editor_name', 'last_editor_color', 'edited_at']
+const BOOKMARK_KEYS = ['id', 'room', 'url', 'title', 'description', 'image', 'site_name', 'tags', 'favorite', 'seen', 'preview_status', 'position', 'added_by_name', 'added_by_color', 'created_at', 'updated_at', 'last_editor_name', 'last_editor_color', 'edited_at']
 const PRESENCE_PERSON_KEYS = ['name', 'color', 'online', 'last_seen_at']
 
 const keysOf = o => Object.keys(o).sort()

@@ -13,6 +13,10 @@ import BookmarkModal from './BookmarkModal'
 import TagsModal from './TagsModal'
 import BookmarkFilters from './BookmarkFilters'
 import BookmarkRow from './BookmarkRow'
+import { byPosition, moveId } from '../../shared/order'
+import { useDragReorder, inDragOrder } from '../../shared/useDragReorder'
+import { useFlip } from '../../shared/useFlip'
+import DragHandle, { type DragProps } from '../../shared/DragHandle'
 import {
   IconBookmarkPlaceholder, IconCheck, IconCheckCircle, IconCopy, IconEdit, IconExternal, IconGrid, IconLink,
   IconList, IconRefresh, IconSearch, IconStar, IconTrash, IconX,
@@ -28,6 +32,7 @@ interface Props {
   onDelete: (id: string) => void
   onRenameTag: (from: string, to: string) => void
   onDeleteTag: (tag: string) => void
+  onReorder: (ids: string[]) => void
   // Abrir un marcador desde fuera (búsqueda global): limpia filtros, se
   // desplaza hasta la tarjeta y la resalta; `onFocusHandled` limpia el pedido.
   focusBookmarkId?: string | null
@@ -45,6 +50,7 @@ function readView(): ViewMode {
 const HIGHLIGHT_MS = 1800
 
 interface CardProps {
+  drag?: DragProps
   bookmark: Bookmark
   index: number
   highlighted: boolean
@@ -58,7 +64,7 @@ interface CardProps {
 }
 
 function BookmarkCard({
-  bookmark: b, index, highlighted, activeTag,
+  bookmark: b, index, highlighted, activeTag, drag,
   onToggleFavorite, onToggleSeen, onEdit, onDelete, onRefreshPreview, onTagClick,
 }: CardProps) {
   // Guardamos QUÉ imagen/favicon falló (no un booleano): si el servidor
@@ -67,6 +73,8 @@ function BookmarkCard({
   const [failedFavicon, setFailedFavicon] = useState(false)
   const [loadedImage, setLoadedImage] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  // Sin esto, al mover el nodo el navegador repite la animación de entrada.
+  const [entered, setEntered] = useState(false)
 
   useEffect(() => {
     if (!copied) return
@@ -95,6 +103,10 @@ function BookmarkCard({
       ].filter(Boolean).join(' ')}
       style={{ '--i': Math.min(index, 14) } as React.CSSProperties}
       data-bookmark-id={b.id}
+      data-item-id={b.id}
+      data-dragging={drag?.dragging || undefined}
+      data-entered={entered || undefined}
+      onAnimationEnd={e => { if (e.animationName === 'bookmarkIn' && e.target === e.currentTarget) setEntered(true) }}
     >
       <a className="bookmark-media" href={b.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
         {showImage ? (
@@ -184,6 +196,7 @@ function BookmarkCard({
 
       <footer className="bookmark-footer">
         <div className="bookmark-actions">
+          {drag && <DragHandle label={b.title} drag={drag} />}
           <button
             type="button"
             className={`bookmark-action bookmark-action--fav${b.favorite ? ' is-on' : ''}`}
@@ -231,7 +244,7 @@ function BookmarkCard({
 }
 
 export default function Bookmarks({
-  bookmarks, error, onClearError, onCreate, onUpdate, onRefreshPreview, onDelete, onRenameTag, onDeleteTag, focusBookmarkId, onFocusHandled,
+  bookmarks, error, onClearError, onCreate, onUpdate, onRefreshPreview, onDelete, onRenameTag, onDeleteTag, onReorder, focusBookmarkId, onFocusHandled,
 }: Props) {
   const [urlDraft, setUrlDraft] = useState('')
   const [addError, setAddError] = useState<string | null>(null)
@@ -250,9 +263,21 @@ export default function Bookmarks({
   const counts = useMemo(() => countFilters(bookmarks), [bookmarks])
   const tags = useMemo(() => collectTags(bookmarks), [bookmarks])
   const visible = useMemo(
-    () => filterBookmarks(bookmarks, { query, filter, tag: activeTag }),
+    () => filterBookmarks(byPosition(bookmarks), { query, filter, tag: activeTag }),
     [bookmarks, query, filter, activeTag],
   )
+  const visibleIds = visible.map(b => b.id)
+  const { containerRef, draggingId, order, start } = useDragReorder(visibleIds, onReorder)
+  useFlip(containerRef)
+  const ordered = inDragOrder(visible, order)
+  const dragFor = (id: string, index: number): DragProps | undefined => visible.length > 1 ? {
+    dragging: draggingId === id,
+    onStart: e => start(id, e),
+    onStep: step => {
+      const next = moveId(visibleIds, id, index + step)
+      if (next.join() !== visibleIds.join()) onReorder(next)
+    },
+  } : undefined
   const editing = bookmarks.find(b => b.id === editingId) ?? null
   const hasActiveFilters = query.trim() !== '' || filter !== 'all' || activeTag !== null
 
@@ -457,12 +482,13 @@ export default function Bookmarks({
               {bookmarks.length === 1 ? 'marcador' : 'marcadores'}
             </p>
             {view === 'grid' ? (
-              <div className="bookmarks-grid">
-                {visible.map((b, i) => (
+              <div key="grid" className="bookmarks-grid" ref={containerRef}>
+                {ordered.map((b, i) => (
                   <BookmarkCard
                     key={b.id}
                     bookmark={b}
                     index={i}
+                    drag={dragFor(b.id, i)}
                     highlighted={highlightId === b.id}
                     activeTag={activeTag}
                     onToggleFavorite={() => onUpdate(b.id, { favorite: !b.favorite })}
@@ -475,11 +501,12 @@ export default function Bookmarks({
                 ))}
               </div>
             ) : (
-              <div className="bookmarks-list">
-                {visible.map(b => (
+              <div key="list" className="bookmarks-list" ref={containerRef}>
+                {ordered.map((b, i) => (
                   <BookmarkRow
                     key={b.id}
                     bookmark={b}
+                    drag={dragFor(b.id, i)}
                     highlighted={highlightId === b.id}
                     onToggleFavorite={() => onUpdate(b.id, { favorite: !b.favorite })}
                     onToggleSeen={() => onUpdate(b.id, { seen: !b.seen })}
