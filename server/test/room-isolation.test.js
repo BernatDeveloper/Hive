@@ -12,8 +12,13 @@ let server, owner, intruder, data
 const A = 'iso-a'
 const B = 'iso-b'
 const TABLES = ['event', 'list', 'list_item', 'note', 'bookmark']
-const snapshot = () => Object.fromEntries(TABLES.map(t =>
-  [t, db.prepare(`SELECT * FROM ${t} WHERE room = ? ORDER BY id`).all(A)]))
+const EXPENSE_TABLES = ['expense_person', 'expense_account', 'expense', 'expense_recurrence']
+const snapshot = () => ({
+  ...Object.fromEntries([...TABLES, ...EXPENSE_TABLES].map(t =>
+    [t, db.prepare(`SELECT * FROM ${t} WHERE room = ? ORDER BY id`).all(A)])),
+  expense_share: db.prepare('SELECT s.* FROM expense_share s JOIN expense e ON e.id = s.expense_id WHERE e.room = ? ORDER BY 1, 2').all(A),
+  expense_account_person: db.prepare('SELECT p.* FROM expense_account_person p JOIN expense_account a ON a.id = p.account_id WHERE a.room = ? ORDER BY 1, 2').all(A),
+})
 
 async function enter(name, ip) {
   const s = connect(server.url, ip)
@@ -46,8 +51,16 @@ before(async () => {
   const done = await send(owner, 'create-list-item', { room: A, listId: list.id, text: 'hecho' }, 'list-item-created')
   await send(owner, 'toggle-list-item', { room: A, id: done.id, checked: true }, 'list-item-updated')
   const note = await send(owner, 'create-note', { room: A, title: 'N' }, 'note-created')
+  const person = async name => (await send(owner, 'create-expense-person', { room: A, name }, 'expense-person-created')).id
+  const ana = await person('Ana')
+  const beto = await person('Beto')
+  const account = await send(owner, 'create-expense-account', { room: A, name: 'Piso', person_ids: [ana, beto] }, 'expense-account-created')
+  const draft = { account_id: account.id, description: 'Luz', amount_cents: 1000, paid_by: ana, date: new Date().toISOString().slice(0, 10), split_mode: 'equal', participants: [ana, beto] }
+  const recurring = once(owner, 'expense-recurrence-created')
+  const expense = await send(owner, 'create-expense', { room: A, expense: { ...draft, repeat: 'monthly' } }, 'expense-created')
+  const recurrence = await recurring
   await settle(owner)
-  data = { event, series, list, item, note }
+  data = { event, series, list, item, note, ana, beto, account, draft, expense, recurrence }
 })
 
 after(async () => {
@@ -109,4 +122,26 @@ test('ítems de lista', async () => {
   await attempt('update-list-item', { room: B, id, text: 'intruso' })
   await attempt('delete-list-item', { room: B, id })
   await attempt('clear-completed-items', { room: B, listId: data.list.id })
+})
+
+test('gastos: personas', async () => {
+  const id = data.ana
+  await attempt('update-expense-person', { room: B, id, name: 'intruso', archived: true })
+  await attempt('delete-expense-person', { room: B, id: data.beto })
+})
+
+test('gastos: cuentas', async () => {
+  const { id } = data.account
+  await attempt('create-expense-account', { room: B, name: 'intrusa', person_ids: [data.ana] })
+  await attempt('update-expense-account', { room: B, id, name: 'intruso', closed: true })
+  await attempt('delete-expense-account', { room: B, id })
+})
+
+test('gastos y repeticiones', async () => {
+  const { id, updated_at } = data.expense
+  await attempt('create-expense', { room: B, expense: data.draft })
+  await attempt('update-expense', { room: B, expense: { ...data.draft, id, updated_at, description: 'intruso' } })
+  await attempt('delete-expense', { room: B, id })
+  await attempt('update-expense-recurrence', { room: B, recurrence: { id: data.recurrence.id, paused: true } })
+  await attempt('delete-expense-recurrence', { room: B, id: data.recurrence.id })
 })

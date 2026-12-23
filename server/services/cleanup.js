@@ -65,7 +65,11 @@ export function startCleanupScheduler() {
   cleanInactiveRooms() // primera pasada al arrancar
   cleanOldEvents()
   setInterval(() => {
-    cleanInactiveRooms()
-    cleanOldEvents()
+    try {
+      cleanInactiveRooms()
+      cleanOldEvents()
+    } catch (err) {
+      logger.error('cleanup', err)
+    }
   }, 24 * 60 * 60 * 1000)
 }

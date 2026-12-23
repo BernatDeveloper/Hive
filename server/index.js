@@ -11,8 +11,13 @@ import { startReminderScheduler } from './services/reminders.js'
 import { startBackupScheduler } from './services/backup.js'
 import { startRecurringScheduler } from './services/recurringExpenses.js'
 import { logger } from './lib/logger.js'
+import { createCrashHandler } from './lib/crash.js'
 
-process.on('uncaughtException', (err) => logger.error('uncaughtException', err))
+process.on('uncaughtException', createCrashHandler({
+  close: closeDb,
+  exit: (code) => process.exit(code),
+  log: (tag, err) => logger.error(tag, err),
+}))
 process.on('unhandledRejection', (err) => logger.error('unhandledRejection', err))
 
 initDb()

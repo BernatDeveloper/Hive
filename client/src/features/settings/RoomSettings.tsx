@@ -223,7 +223,7 @@ export default function RoomSettings({ room, events, onClose, onLeave, onSwitch 
   return (
     <>
       <div className="modal-overlay" onClick={guard.requestClose}>
-        <div className="modal settings-modal" ref={sheetRef} onClick={e => e.stopPropagation()}>
+        <div className="modal settings-modal" ref={sheetRef} role="dialog" aria-label="Ajustes de sala" onClick={e => e.stopPropagation()}>
           <div className="modal-drag-handle" />
           <button type="button" className="modal-close" onClick={guard.requestClose} aria-label="Cerrar">×</button>
           <h3>Ajustes de sala — {room.name}</h3>
