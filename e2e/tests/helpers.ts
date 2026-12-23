@@ -1,10 +1,14 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 export { expect }
 
 const PASSWORD = 'password-e2e'
-let clients = 0
+
+// Cada navegador dice venir de una IP distinta. Al azar y no con un contador:
+// Playwright reinicia el proceso tras un fallo, el contador volvía a empezar y
+// las IP repetidas chocaban con el límite de intentos del servidor.
+const randomIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
 
 interface Fixtures {
   room: string
@@ -18,8 +22,7 @@ export const test = base.extend<Fixtures>({
     const opened: (() => Promise<void>)[] = []
     const errors: string[] = []
     await use(async who => {
-      clients += 1
-      const context = await browser.newContext({ extraHTTPHeaders: { 'X-Forwarded-For': `10.9.${Math.floor(clients / 250)}.${clients % 250}` } })
+      const context = await browser.newContext({ extraHTTPHeaders: { 'X-Forwarded-For': randomIp() } })
       opened.push(() => context.close())
       const page = await context.newPage()
       page.on('pageerror', error => errors.push(`${who}: ${error.message}`))
