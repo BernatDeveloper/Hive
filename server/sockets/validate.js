@@ -4,6 +4,7 @@
 
 import { isHexColor } from '../lib/color.js'
 import { isAllowedPushEndpoint } from '../services/pushEndpoint.js'
+import { isValidTimeZone } from '../lib/time.js'
 
 // Longitud mínima de contraseña para salas NUEVAS. Las existentes con
 // contraseñas más cortas siguen pudiendo hacer join (no se re-valida).
@@ -75,6 +76,15 @@ export function isValidEventInput(event) {
   if (!isRecurrenceRule(event.recurrence_rule)) return false
   // color y reminder_offset los sanea db/events.js; recurrence_id se ignora salvo en update
   return true
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// Nueva hora de una serie: fin posterior al inicio y zona en la que se eligió.
+export function isValidSeriesTime(time) {
+  return isObject(time)
+    && HHMM.test(time.start) && HHMM.test(time.end) && time.start < time.end
+    && isValidTimeZone(time.timezone)
 }
 
 // Forma de una PushSubscription (subscription.toJSON())
