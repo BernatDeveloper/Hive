@@ -1,16 +1,5 @@
 import type { Event } from '../../types'
 
-// RRULE (RFC 5545) por cada regla de recurrencia del proyecto. COUNT lo pone
-// eventsToICS según el tamaño del grupo.
-const RRULE_FREQ: Record<string, string> = {
-  daily: 'FREQ=DAILY',
-  weekly: 'FREQ=WEEKLY',
-  monthly: 'FREQ=MONTHLY',
-  'monthly-first': 'FREQ=MONTHLY;BYMONTHDAY=1',
-  'monthly-last': 'FREQ=MONTHLY;BYMONTHDAY=-1',
-  annual: 'FREQ=YEARLY',
-}
-
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function utcStamp(d: Date): string {
@@ -49,16 +38,6 @@ function fold(line: string): string {
 export function eventsToICS(events: Event[], calName: string): string {
   const dtstamp = utcStamp(new Date())
 
-  // Agrupa por recurrence_id; los eventos sueltos van cada uno en su grupo.
-  const groups = new Map<string, Event[]>()
-  for (const ev of events) {
-    // Una serie sin regla (importada) no se puede resumir en un RRULE: cada fecha va suelta.
-    const key = ev.recurrence_id && ev.recurrence_rule ? ev.recurrence_id : `one:${ev.id}`
-    const group = groups.get(key)
-    if (group) group.push(ev)
-    else groups.set(key, [ev])
-  }
-
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -67,18 +46,15 @@ export function eventsToICS(events: Event[], calName: string): string {
     `X-WR-CALNAME:${escapeText(calName)}`,
   ]
 
-  for (const group of groups.values()) {
-    group.sort((a, b) => a.start.localeCompare(b.start))
-    const first = group[0]
-    const freq = first.recurrence_id && first.recurrence_rule ? RRULE_FREQ[first.recurrence_rule] : null
-
+  // Cada fecha va suelta: un RRULE se expande en UTC y sin excepciones, así que
+  // movería las horas al cambiar el horario y devolvería las fechas borradas.
+  for (const ev of events) {
     lines.push('BEGIN:VEVENT')
-    lines.push(`UID:${first.id}@hive`)
+    lines.push(`UID:${ev.id}@hive`)
     lines.push(`DTSTAMP:${dtstamp}`)
-    lines.push(...icsDateLines(first))
-    if (freq) lines.push(`RRULE:${freq};COUNT=${group.length}`)
-    lines.push(`SUMMARY:${escapeText(first.title)}`)
-    if (first.description) lines.push(`DESCRIPTION:${escapeText(first.description)}`)
+    lines.push(...icsDateLines(ev))
+    lines.push(`SUMMARY:${escapeText(ev.title)}`)
+    if (ev.description) lines.push(`DESCRIPTION:${escapeText(ev.description)}`)
     lines.push('END:VEVENT')
   }
 

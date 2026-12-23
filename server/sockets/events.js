@@ -3,13 +3,14 @@ import {
   createEventsBatch, getEventById,
   updateSeries, updateSeriesFuture, updateEventDetach,
   deleteSeries, deleteSeriesFuture,
-  resetReminderSent, belongsToRoom,
+  resetReminderSent, belongsToRoom, getRoom,
 } from '../db/index.js'
 import { pendingImports, insertImported, deleteImport } from '../db/imports.js'
 import { sanitizeEditorName, sanitizeEditorColor } from '../db/editor.js'
 import { hasRoomFor } from '../db/index.js'
 import { generateRecurrenceInstances } from '../services/recurrence.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
+import { isValidTimeZone } from '../lib/time.js'
 import { LIMITS } from '../config/limits.js'
 import { withinQuota } from './quota.js'
 import { stash } from '../services/undo.js'
@@ -66,7 +67,10 @@ export function registerEventHandlers(io, socket) {
     const safeEvent = { ...event, title: event.title.trim() }
 
     if (safeEvent.recurrence_rule && safeEvent.recurrence_rule !== 'none') {
-      const { instances } = generateRecurrenceInstances(safeEvent, safeEvent.recurrence_rule)
+      // La zona de quien lo crea: es en la que eligió la fecha y la hora. Un
+      // cliente anterior no la manda y se usa la de la sala.
+      const timeZone = isValidTimeZone(event.timezone) ? event.timezone : getRoom(room).timezone
+      const { instances } = generateRecurrenceInstances(safeEvent, safeEvent.recurrence_rule, timeZone)
       if (!withinQuota(socket, 'event-error', 'event', room, instances.length)) return
       const created = createEventsBatch(room, instances)
       broadcast(io, room, 'events-created', created)

@@ -105,3 +105,42 @@ test('evento con hora: preserva la parte de hora en start y end', () => {
   assert.ok(instances[0].end.endsWith('T10:30:00.000Z'))
   assert.ok(instances[5].start.startsWith('2026-01-20T09:00:00.000Z'))
 })
+
+const dates = (start, rule, n) =>
+  generateRecurrenceInstances({ ...base, start, end: start }, rule).instances.slice(0, n).map(i => i.start)
+
+test('monthly desde el 31: los meses cortos usan su último día', () => {
+  assert.deepEqual(dates('2027-01-31', 'monthly', 4), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
+})
+
+test('annual desde el 29 de febrero: 28 en años no bisiestos', () => {
+  assert.deepEqual(dates('2028-02-29', 'annual', 5), ['2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29'])
+})
+
+test('monthly-first desde un día 31: un mes por instancia, sin saltos ni repetidos', () => {
+  assert.deepEqual(dates('2027-01-31', 'monthly-first', 4), ['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01'])
+})
+
+const timed = (start, end, rule) =>
+  generateRecurrenceInstances({ ...base, start, end }, rule, 'Europe/Madrid').instances
+
+test('con hora: conserva la hora local al cambiar el horario', () => {
+  // 10:00 en Madrid. El cambio a verano es el 28-03-2027.
+  const list = timed('2027-03-27T09:00:00.000Z', '2027-03-27T10:00:00.000Z', 'daily')
+  assert.equal(list[0].start, '2027-03-27T09:00:00.000Z')
+  assert.equal(list[1].start, '2027-03-28T08:00:00.000Z')
+  assert.equal(list[1].end, '2027-03-28T09:00:00.000Z')
+})
+
+test('con hora: el día del mes es el de la zona, no el de UTC', () => {
+  // 1 de enero a las 00:30 en Madrid = 31 de diciembre en UTC.
+  const list = timed('2026-12-31T23:30:00.000Z', '2027-01-01T00:30:00.000Z', 'monthly-first')
+  assert.deepEqual(list.slice(0, 3).map(i => i.start),
+    ['2026-12-31T23:30:00.000Z', '2027-01-31T23:30:00.000Z', '2027-02-28T23:30:00.000Z'])
+})
+
+test('con hora: una hora que no existe el día del cambio se adelanta', () => {
+  const list = timed('2027-03-27T01:30:00.000Z', '2027-03-27T02:00:00.000Z', 'daily') // 02:30 local
+  assert.equal(list[1].start, '2027-03-28T01:30:00.000Z') // 03:30 local
+  assert.equal(list[2].start, '2027-03-29T00:30:00.000Z') // 02:30 local
+})

@@ -15,13 +15,23 @@ function tzOffsetMs(timeZone, utcMs) {
 }
 
 // Hora de pared ("YYYY-MM-DDTHH:mm[:ss]") interpretada EN `timeZone` → ms UTC.
+// Una hora repetida (atraso del reloj) es la primera; una que no existe
+// (adelanto) se corre hacia delante lo que dura el salto.
 export function zonedWallTimeToInstant(wall, timeZone) {
   const [d, t = '00:00'] = wall.split('T')
   const [Y, Mo, D] = d.split('-').map(Number)
   const [H, Mi, S = 0] = t.split(':').map(Number)
-  const guess = Date.UTC(Y, Mo - 1, D, H, Mi, S)
-  const off = tzOffsetMs(timeZone, guess)
-  return guess - off // una iteración: correcto salvo ambigüedad en el salto DST
+  const asUtc = Date.UTC(Y, Mo - 1, D, H, Mi, S)
+  // Los offsets de un día antes y uno después cubren ambos lados de un cambio.
+  const before = tzOffsetMs(timeZone, asUtc - 86_400_000)
+  const after = tzOffsetMs(timeZone, asUtc + 86_400_000)
+  const valid = [asUtc - before, asUtc - after].filter(ms => ms + tzOffsetMs(timeZone, ms) === asUtc)
+  return valid.length > 0 ? Math.min(...valid) : asUtc - before
+}
+
+// Instante (ms UTC) → hora de pared en `timeZone` ("YYYY-MM-DDTHH:mm:ss").
+export function instantToWallTime(ms, timeZone) {
+  return new Date(ms + tzOffsetMs(timeZone, ms)).toISOString().slice(0, 19)
 }
 
 // Comprueba que `tz` es una zona IANA que Intl reconoce (rechaza vacíos,
