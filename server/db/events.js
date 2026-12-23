@@ -142,6 +142,13 @@ export function updateSeriesFuture(event, recurrenceId, fromStart) {
   return db.prepare('SELECT * FROM event WHERE recurrence_id = ?').all(newRid)
 }
 
+// Escribe las horas ya calculadas de varias instancias y las devuelve.
+export function setEventTimes(rows) {
+  const update = db.prepare('UPDATE event SET start = @start, end = @end WHERE id = @id')
+  db.transaction(() => { for (const { id, start, end } of rows) update.run({ id, start, end }) })()
+  return rows.map(r => getEventById(r.id))
+}
+
 // scope 'single': edita esa instancia y la desengancha de la serie.
 export function updateEventDetach(event) {
   db.prepare(`

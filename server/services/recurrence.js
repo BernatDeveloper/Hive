@@ -32,6 +32,14 @@ const RULES = {
 // Un evento con hora llega como instante UTC: las fechas se calculan sobre su
 // hora local en `timeZone` y cada instancia conserva esa hora (y su duración)
 // aunque cambie el horario. Día completo: fechas flotantes, sin zona.
+// Nueva hora ("HH:MM") para una instancia: conserva su día en `timeZone` y
+// acaba ese mismo día.
+export function retimeInstance(start, time, timeZone) {
+  const date = instantToWallTime(Date.parse(start), timeZone).slice(0, 10)
+  const at = hhmm => new Date(zonedWallTimeToInstant(`${date}T${hhmm}`, timeZone)).toISOString()
+  return { start: at(time.start), end: at(time.end) }
+}
+
 export function generateRecurrenceInstances(baseEvent, rule, timeZone = 'Europe/Madrid') {
   const recurrenceId = randomUUID()
   const hasTime = baseEvent.start.includes('T')

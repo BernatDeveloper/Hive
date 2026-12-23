@@ -3,12 +3,12 @@ import {
   createEventsBatch, getEventById,
   updateSeries, updateSeriesFuture, updateEventDetach,
   deleteSeries, deleteSeriesFuture,
-  resetReminderSent, belongsToRoom, getRoom,
+  resetReminderSent, belongsToRoom, getRoom, setEventTimes,
 } from '../db/index.js'
 import { pendingImports, insertImported, deleteImport } from '../db/imports.js'
 import { sanitizeEditorName, sanitizeEditorColor } from '../db/editor.js'
 import { hasRoomFor } from '../db/index.js'
-import { generateRecurrenceInstances } from '../services/recurrence.js'
+import { generateRecurrenceInstances, retimeInstance } from '../services/recurrence.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
 import { isValidTimeZone } from '../lib/time.js'
 import { LIMITS } from '../config/limits.js'
@@ -16,7 +16,7 @@ import { withinQuota } from './quota.js'
 import { stash } from '../services/undo.js'
 import { broadcast } from './helpers.js'
 import { safeAuthedOn } from './handler.js'
-import { str, isValidEventInput, isValidImportedEvent, MAX } from './validate.js'
+import { str, isValidEventInput, isValidImportedEvent, isValidSeriesTime, MAX } from './validate.js'
 
 function eventLabel(rows) {
   const title = rows[0]?.title ?? 'Evento'
@@ -31,6 +31,21 @@ const importLimiter = createRateLimiter({ windowMs: 60_000, max: LIMITS.importBa
 const SCOPES = new Set(['single', 'future', 'all'])
 // 'all' por defecto = comportamiento anterior (clientes que no mandan scope).
 const scopeOf = v => (SCOPES.has(v) ? v : 'all')
+
+// Cambia la hora de las instancias (las de día completo se quedan como están) y
+// rearma el aviso de las que se mueven.
+function retime(rows, time) {
+  const moved = rows
+    .filter(r => r.start.includes('T'))
+    .map(r => ({ id: r.id, before: r.start, ...retimeInstance(r.start, time, time.timezone) }))
+  const written = setEventTimes(moved).map((row, i) => {
+    if (row.start === moved[i].before) return row
+    resetReminderSent(row.id)
+    return { ...row, reminder_sent: 0 }
+  })
+  const byId = new Map(written.map(r => [r.id, r]))
+  return rows.map(r => byId.get(r.id) ?? r)
+}
 
 export function registerEventHandlers(io, socket) {
   safeAuthedOn(socket, 'import-events', 'event-error', { message: 'No se pudo importar' }, ({ room, importId, events, editor_name, editor_color }, ack) => {
@@ -83,6 +98,8 @@ export function registerEventHandlers(io, socket) {
 
   safeAuthedOn(socket, 'update-event', 'event-error', { message: 'No se pudo actualizar el evento' }, ({ room, event, scope }) => {
     if (!isValidEventInput(event) || !str(event.id, MAX.id)) return
+    const time = event.series_time
+    if (time != null && !isValidSeriesTime(time)) return
     const safeEvent = { ...event, title: event.title.trim() }
 
     if (!belongsToRoom('event', safeEvent.id, room)) return
@@ -112,13 +129,12 @@ export function registerEventHandlers(io, socket) {
       let updated = updateEventDetach(safeEvent)
       if (updated.start !== before.start || offsetChanged) updated = resetOne(updated)
       broadcast(io, room, 'event-updated', updated)
-    } else if (s === 'future') {
-      let updated = updateSeriesFuture(safeEvent, before.recurrence_id, before.start)
-      if (offsetChanged) updated = updated.map(resetOne)
-      broadcast(io, room, 'series-updated', { events: updated })
     } else {
-      let updated = updateSeries({ ...safeEvent, recurrence_id: before.recurrence_id })
+      let updated = s === 'future'
+        ? updateSeriesFuture(safeEvent, before.recurrence_id, before.start)
+        : updateSeries({ ...safeEvent, recurrence_id: before.recurrence_id })
       if (offsetChanged) updated = updated.map(resetOne)
+      if (time) updated = retime(updated, time)
       broadcast(io, room, 'series-updated', { events: updated })
     }
   })

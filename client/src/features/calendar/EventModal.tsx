@@ -20,7 +20,11 @@ import {
 // Payload de guardado de un evento único existente: además de los campos del
 // evento, lleva la versión sobre la que se abrió el modal, para que el
 // servidor pueda detectar una edición concurrente (ver useEvents/Calendar).
-export type EventSavePayload = Partial<Event> & { expected_updated_at?: string }
+export type EventSavePayload = Partial<Event> & {
+  expected_updated_at?: string
+  // Nueva hora para varias repeticiones de una serie; cada una conserva su día.
+  series_time?: { start: string; end: string; timezone: string }
+}
 
 interface Props {
   event?: Partial<Event>
@@ -103,6 +107,14 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   const guard = useDiscardGuard(hasChanges(initialForm, form), onClose)
   const sheetRef = useSwipeToDismiss(onClose, guard.holdBack)
 
+  // En una serie, solo al editar «este» se tocan las fechas; para varias
+  // repeticiones se cambia únicamente la hora, y solo si ya la tenían.
+  const editsDates = !isSeries || scope === 'single'
+  const timeOnly = !editsDates && hasExistingTime
+  const timeChanged = startTime !== initialForm.startTime || endTime !== initialForm.endTime
+  const datesChanged = startDate !== initialForm.startDate || endDate !== initialForm.endDate
+    || showTime !== initialForm.showTime || (showTime && timeChanged)
+
   const isRecurring  = !isEdit && recurrence !== 'none'
   const isMonthBased = recurrence === 'monthly-first' || recurrence === 'monthly-last'
   const recurrenceOn = recurrence !== 'none'
@@ -128,20 +140,26 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
   function save() {
     setTitleTouched(true)
     if (!title.trim()) return
-    if (isSeries) {
-      onSave({
-        id: event?.id,
-        title: title.trim(),
-        start: event!.start,
-        end:   event!.end,
-        description: description.trim(),
-        color,
-        recurrence_rule: event?.recurrence_rule ?? null,
-        recurrence_id:   event?.recurrence_id   ?? null,
-        reminder_offset: reminderOffset,
-      }, scope)
-      return
+    const series = isSeries ? {
+      id: event?.id,
+      title: title.trim(),
+      start: event!.start,
+      end:   event!.end,
+      description: description.trim(),
+      color,
+      recurrence_rule: event?.recurrence_rule ?? null,
+      recurrence_id:   event?.recurrence_id   ?? null,
+      reminder_offset: reminderOffset,
+    } : null
+    if (series && !editsDates) {
+      if (!timeOnly || !timeChanged) return onSave(series, scope)
+      setTimeTouched(true)
+      if (startTime >= endTime) return
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+      return onSave({ ...series, series_time: { start: startTime, end: endTime, timezone } }, scope)
     }
+    // Sin tocar fecha ni hora se mandan las originales, tal cual.
+    if (series && !datesChanged) return onSave(series, scope)
     if (!startDate) return
     setTimeTouched(true)
     if (showTime && startTime >= endTime) return
@@ -164,16 +182,32 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
       // crear). El servidor la ignora si el evento resulta ser parte de una
       // serie (esas ramas siguen en last-write-wins).
       ...(isEdit ? { expected_updated_at: event?.updated_at } : {}),
-    })
+    }, isSeries ? scope : undefined)
   }
 
   const hint = recurrenceHint()
   const showTitleError = titleTouched && !title.trim()
-  const showTimeError = timeTouched && showTime && startTime >= endTime
+  const showTimeError = timeTouched && (editsDates ? showTime : timeOnly && timeChanged) && startTime >= endTime
 
   // Paleta fija de colores de evento (igual para todas las salas, sin
   // personalización) + "Por defecto" para heredar el primario de la sala.
   const colorOptions: ColorOption[] = [{ value: null, name: 'Por defecto' }, ...EVENT_COLORS]
+
+  const timeFields = (
+    <>
+      <div className="recur-time-row">
+        <div className="recur-time-field">
+          <label>De</label>
+          <TimeSelect label="De" value={startTime} onChange={setStartTime} />
+        </div>
+        <div className="recur-time-field">
+          <label>A</label>
+          <TimeSelect label="A" value={endTime} onChange={setEndTime} />
+        </div>
+      </div>
+      {showTimeError && <p className="field-error">La hora de fin debe ser posterior a la de inicio.</p>}
+    </>
+  )
 
   return (
     <>
@@ -210,7 +244,7 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
           {showTitleError && <p className="field-error">El título es obligatorio.</p>}
 
           {/* Date / recurrence section */}
-          {isSeries ? (
+          {isSeries && (
             <div className="event-series-notice">
               <div className="event-series-head">
                 🔄 <strong>{event?.recurrence_rule ? RECURRENCE_LABELS[event.recurrence_rule] : 'Serie'}</strong>
@@ -230,7 +264,9 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
                 ))}
               </div>
             </div>
-          ) : (
+          )}
+
+          {editsDates && (
             <>
               {/* Recurrence toggle — only when creating */}
               {!isEdit && (
@@ -307,24 +343,17 @@ export default function EventModal({ event, start, end, onSave, onDelete, onClos
                 {showTime ? '✕ Quitar hora' : '+ Añadir hora'}
               </button>
 
-              {showTime && (
-                <>
-                  <div className="recur-time-row">
-                    <div className="recur-time-field">
-                      <label>De</label>
-                      <TimeSelect label="De" value={startTime} onChange={setStartTime} />
-                    </div>
-                    <div className="recur-time-field">
-                      <label>A</label>
-                      <TimeSelect label="A" value={endTime} onChange={setEndTime} />
-                    </div>
-                  </div>
-                  {showTimeError && <p className="field-error">La hora de fin debe ser posterior a la de inicio.</p>}
-                </>
-              )}
+              {showTime && timeFields}
 
               {/* Recurrence hint */}
               {isRecurring && hint && <p className="recur-hint">{hint}</p>}
+            </>
+          )}
+
+          {timeOnly && (
+            <>
+              {timeFields}
+              <p className="recur-hint">La nueva hora se aplica a cada repetición, sin cambiar su día.</p>
             </>
           )}
 
