@@ -240,9 +240,9 @@
 }
 .notes-body::placeholder { color: var(--muted); }
 
-/* Vista renderizada (cuando hay checklist y el textarea no tiene el foco):
+/* Vista renderizada (cuando la nota tiene formato y el textarea no tiene el foco):
    mismo padding/tamaño/line-height que .notes-body para que la transición al
-   textarea no salte. Tocar fuera de un checkbox vuelve a editar. */
+   textarea no salte. Tocar fuera de un checkbox o un enlace vuelve a editar. */
 .notes-body-view {
   cursor: text;
 }
@@ -276,6 +276,27 @@
 .notes-checklist-box:hover { border-color: var(--primary); }
 .notes-checklist-box--on { background: var(--primary); border-color: var(--primary); }
 .notes-checklist-text--done { text-decoration: line-through; color: var(--muted); }
+
+.notes-body-view { overflow-wrap: anywhere; }
+.notes-body-view a { color: var(--primary); text-decoration: underline; }
+.notes-body-view code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.notes-md-heading { margin: 0; line-height: 1.4; padding: 0.25em 0; }
+h2.notes-md-heading { font-size: 1.4rem; }
+h3.notes-md-heading { font-size: 1.15rem; }
+h4.notes-md-heading { font-size: 1rem; }
+.notes-md-item {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 1.7em;
+  white-space: pre-wrap;
+}
+.notes-md-marker { min-width: 17px; text-align: center; color: var(--muted); flex-shrink: 0; }
 
 .notes-footer {
   flex-shrink: 0;

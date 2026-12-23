@@ -8,7 +8,9 @@ import DragHandle, { type DragProps } from '../../shared/DragHandle'
 import type { NoteSaver } from './noteSaver'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { formatRelativeTime } from '../../shared/relativeTime'
-import { parseChecklistLine, toggleChecklistLine, hasChecklistLine } from './checklist'
+import { toggleChecklistLine } from './checklist'
+import { hasFormatting } from './markdown'
+import NoteView from './NoteView'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -62,12 +64,6 @@ const IconPin = () => (
   </svg>
 )
 
-const IconCheckSmall = () => (
-  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="20 6 9 17 4 12"/>
-  </svg>
-)
-
 export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogglePin, onReorderNotes, focusNoteId, onFocusHandled }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [localTitle, setLocalTitle] = useState('')
@@ -75,9 +71,8 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'pending'>('idle')
   const [conflict, setConflict] = useState<Note | null>(null)
   const [mobilePage, setMobilePage] = useState<'notes' | 'detail'>('notes')
-  // Mientras el cuerpo no tiene el foco, si hay al menos una línea de
-  // checklist se muestra la vista "renderizada" (checkboxes clicables) en
-  // vez del textarea plano; tocarla (fuera de un checkbox) vuelve a editar.
+  // Mientras el cuerpo no tiene el foco, una nota con formato se muestra
+  // renderizada (NoteView) en vez del textarea plano.
   const [bodyFocused, setBodyFocused] = useState(false)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -274,7 +269,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
   }
 
   const showConflict = conflict !== null && conflict.id === selectedId
-  const hasChecklist = hasChecklistLine(localBody)
+  const formatted = hasFormatting(localBody)
   const wordCount = localBody.trim() ? localBody.trim().split(/\s+/).length : 0
 
   // Fijadas primero; se arrastra dentro de cada grupo.
@@ -424,7 +419,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
             </div>
           )}
 
-          {(bodyFocused || !hasChecklist) ? (
+          {(bodyFocused || !formatted) ? (
             <textarea
               ref={bodyRef}
               className="notes-body"
@@ -435,34 +430,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
               placeholder="Empieza a escribir…"
             />
           ) : (
-            <div
-              className="notes-body notes-body-view"
-              role="button"
-              tabIndex={0}
-              aria-label="Editar contenido"
-              onClick={enterBodyEdit}
-              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterBodyEdit() } }}
-            >
-              {localBody.split('\n').map((line, i) => {
-                const parsed = parseChecklistLine(line)
-                if (parsed) {
-                  return (
-                    <div key={i} className="notes-checklist-line">
-                      <button
-                        type="button"
-                        className={`notes-checklist-box${parsed.checked ? ' notes-checklist-box--on' : ''}`}
-                        onClick={e => { e.stopPropagation(); toggleChecklistAt(i) }}
-                        aria-label={parsed.checked ? 'Desmarcar' : 'Marcar'}
-                      >
-                        {parsed.checked && <IconCheckSmall />}
-                      </button>
-                      <span className={parsed.checked ? 'notes-checklist-text--done' : ''}>{parsed.text || ' '}</span>
-                    </div>
-                  )
-                }
-                return <div key={i} className="notes-body-line">{line || ' '}</div>
-              })}
-            </div>
+            <NoteView body={localBody} onToggle={toggleChecklistAt} onEdit={enterBodyEdit} />
           )}
 
           <div className="notes-footer">

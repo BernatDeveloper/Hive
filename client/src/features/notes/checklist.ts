@@ -21,7 +21,3 @@ export function toggleChecklistLine(line: string): string {
   if (!parsed) return line
   return `${parsed.indent}- [${parsed.checked ? ' ' : 'x'}] ${parsed.text}`
 }
-
-export function hasChecklistLine(body: string): boolean {
-  return body.split('\n').some(l => CHECKLIST_RE.test(l))
-}

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { parseChecklistLine, toggleChecklistLine, hasChecklistLine } from './checklist'
+import { parseChecklistLine, toggleChecklistLine } from './checklist'
 
 describe('parseChecklistLine', () => {
   test('línea pendiente', () => {
@@ -29,15 +29,5 @@ describe('toggleChecklistLine', () => {
 
   test('línea que no es checklist se devuelve igual', () => {
     expect(toggleChecklistLine('texto normal')).toBe('texto normal')
-  })
-})
-
-describe('hasChecklistLine', () => {
-  test('detecta al menos una línea checklist en un cuerpo con varias líneas', () => {
-    expect(hasChecklistLine('primera línea\n- [ ] ítem\nmás texto')).toBe(true)
-  })
-
-  test('false si no hay ninguna', () => {
-    expect(hasChecklistLine('solo texto\nmás texto')).toBe(false)
   })
 })
