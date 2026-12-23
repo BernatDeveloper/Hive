@@ -36,6 +36,7 @@ binario de `better-sqlite3` y la instalación queda a medias (ver CLAUDE.md, "No
 ```bash
 cd server && pnpm test   # node:test — integración de sockets, seguridad y lógica pura
 cd client && pnpm test   # vitest — lógica pura (fechas, iCal, marcadores, rutas…)
+cd e2e && pnpm test      # Playwright — flujos en el navegador (antes: pnpm install y pnpm exec playwright install chromium)
 ```
 
 ## Despliegue

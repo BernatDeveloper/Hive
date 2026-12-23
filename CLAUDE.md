@@ -24,6 +24,11 @@ cd server && pnpm test
 
 # Tests del cliente (vitest — lógica pura: fechas, iCal, colores, contraseña)
 cd client && pnpm test
+
+# Tests e2e (Playwright, carpeta e2e/): servidor y cliente reales en los puertos 3101 y 5273,
+# con base de datos desechable en e2e/.tmp. Requiere `pnpm install` en server, client y e2e.
+cd e2e && pnpm exec playwright install chromium   # solo la primera vez
+cd e2e && pnpm test                                # E2E_CHANNEL=chrome usa el Chrome instalado
 ```
 
 ### Nota Windows: build nativo de better-sqlite3
@@ -768,6 +773,10 @@ test/
   podría falsear su IP).
 - **Validación de payloads:** cada handler valida forma y longitudes en el borde
   (`sockets/validate.js`); un payload inválido → `return` sin persistir.
+
+## Tests e2e (`e2e/`)
+
+Cubren flujos completos en el navegador: crear/unirse y sincronización, contraseña incorrecta, guardado de una nota al salir enseguida, reordenar listas y marcadores. `start-server.mjs` arranca el servidor con `TRUST_PROXY=true` y cada navegador de prueba manda su propia `X-Forwarded-For`, para no chocar con los límites por IP. Job `e2e` en `.github/workflows/ci.yml`; si falla, sube el informe y las trazas como artefacto.
 
 ## Para deploy
 
