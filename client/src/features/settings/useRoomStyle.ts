@@ -64,6 +64,7 @@ export function useRoomStyle(room: Room, onUpdateRoom: (room: Room) => void) {
 
   const dark = isColorDark(colors.background_color)
   const primary = colors.primary_color ?? DEFAULTS.primary
+  const surface = colors.sidebar_color ?? DEFAULTS.surface
   const cssVars = {
     '--primary': primary,
     '--primary-rgb': hexToRgb(primary),
@@ -76,7 +77,7 @@ export function useRoomStyle(room: Room, onUpdateRoom: (room: Room) => void) {
     '--primary-text': readableTextColor(primary),
     '--bg': colors.background_color ?? DEFAULTS.bg,
     '--text': colors.text_color ?? DEFAULTS.text,
-    '--surface': colors.sidebar_color ?? DEFAULTS.surface,
+    '--surface': surface,
     '--border': dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
     '--surface-2': dark ? 'rgba(255,255,255,0.06)' : '#F2F2F7',
     '--muted': dark ? '#98989D' : '#6E6E73',
@@ -84,5 +85,5 @@ export function useRoomStyle(room: Room, onUpdateRoom: (room: Room) => void) {
 
   const roomWithColors: Room = { ...room, ...colors }
 
-  return { colors, cssVars, roomWithColors }
+  return { colors, cssVars, surface, roomWithColors }
 }

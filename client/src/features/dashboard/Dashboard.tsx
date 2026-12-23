@@ -19,6 +19,7 @@ import RoomSettings from '../settings/RoomSettings'
 import GlobalSearch from '../search/GlobalSearch'
 import InviteDialog from '../invite/InviteDialog'
 import { useRoomStyle } from '../settings/useRoomStyle'
+import { useThemeColor } from '../../shared/useThemeColor'
 import { useEvents } from '../calendar/useEvents'
 import { useLists } from '../lists/useLists'
 import { useNotes } from '../notes/useNotes'
@@ -105,7 +106,9 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const [listsFocusId, setListsFocusId] = useState<string | null>(null)
   const [bookmarksFocusId, setBookmarksFocusId] = useState<string | null>(null)
 
-  const { colors, cssVars, roomWithColors } = useRoomStyle(room, onUpdateRoom)
+  const { colors, cssVars, surface, roomWithColors } = useRoomStyle(room, onUpdateRoom)
+  // La barra de estado del móvil se funde con la cabecera de la sala.
+  useThemeColor(surface)
   const presence = usePresence()
   usePushSync(room.name)
   const onlineCount = presence.filter(p => p.online).length
