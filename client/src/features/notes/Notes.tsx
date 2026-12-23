@@ -466,7 +466,7 @@ export default function Notes({ notes, onCreateNote, saver, onDeleteNote, onTogg
           )}
 
           <div className="notes-footer">
-            {wordCount} palabra{wordCount === 1 ? '' : 's'} · {localBody.length} carácter{localBody.length === 1 ? '' : 'es'}
+            {wordCount} palabra{wordCount === 1 ? '' : 's'} · {localBody.length} {localBody.length === 1 ? 'carácter' : 'caracteres'}
           </div>
         </>
       )}
