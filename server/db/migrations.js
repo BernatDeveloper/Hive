@@ -72,15 +72,15 @@ function addZoneToEventTimestamps() {
   db.exec("UPDATE event SET updated_at = replace(updated_at, ' ', 'T') || '.000Z' WHERE updated_at LIKE '____-__-__ __:__:__'")
 }
 
-// Los ítems anteriores al orden manual conservan el que tenían (por creación).
-// Solo toca los que no tienen posición, así que repetirla no hace nada.
-function addListItemPositions() {
-  addColumnIfMissing('list_item', 'position', 'INTEGER')
-  if (db.prepare('PRAGMA table_info(list_item)').all().length === 0) return
+// Filas anteriores al orden manual: conservan el que se veía. Solo toca las que
+// no tienen posición, así que repetirla no hace nada.
+function addPositions(table, group, order) {
+  addColumnIfMissing(table, 'position', 'INTEGER')
+  if (db.prepare(`PRAGMA table_info(${table})`).all().length === 0) return
   db.exec(`
-    UPDATE list_item SET position = ordered.n
-    FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY created_at, rowid) AS n FROM list_item) AS ordered
-    WHERE ordered.id = list_item.id AND list_item.position IS NULL
+    UPDATE ${table} SET position = ordered.n
+    FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY ${group} ORDER BY ${order}) AS n FROM ${table}) AS ordered
+    WHERE ordered.id = ${table}.id AND ${table}.position IS NULL
   `)
 }
 
@@ -103,5 +103,7 @@ export function runMigrations() {
   addColumnIfMissing('expense', 'tag', 'TEXT')
   addColumnIfMissing('expense', 'recurrence_id', 'TEXT')
   addZoneToEventTimestamps()
-  addListItemPositions()
+  addPositions('list_item', 'list_id', 'created_at, rowid')
+  addPositions('list', 'room', 'created_at, rowid')
+  addPositions('note', 'room', 'updated_at DESC, rowid')
 }
