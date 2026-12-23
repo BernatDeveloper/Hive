@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import ErrorBoundary from './shared/ErrorBoundary'
 import { resolveRoute } from './routes'
 import NotFoundPage from './pages/NotFoundPage'
 import PrivacyPage from './pages/PrivacyPage'
@@ -20,9 +21,11 @@ if (route === 'app') {
   Promise.all([import('./App.tsx'), import('./socket')]).then(([{ default: App }, { SocketProvider }]) => {
     root.render(
       <StrictMode>
-        <SocketProvider>
-          <App />
-        </SocketProvider>
+        <ErrorBoundary>
+          <SocketProvider>
+            <App />
+          </SocketProvider>
+        </ErrorBoundary>
       </StrictMode>,
     )
   })

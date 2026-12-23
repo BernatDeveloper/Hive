@@ -30,6 +30,7 @@ import type { ExpenseData } from '../expenses/useExpenses'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import UndoToast from './UndoToast'
+import ErrorBoundary from '../../shared/ErrorBoundary'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 
 interface Props {
@@ -290,94 +291,97 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       </header>
 
       <main className="dashboard-main">
-        {activeModule === null && <ModuleGrid onSelect={setActiveModule} notice={!showSettings && <PushPrompt room={room.name} />} />}
-        {activeModule === 'calendar' && (
-          <Calendar
-            lists={lists.lists}
-            listItems={lists.listItems}
-            onOpenList={openList}
-            events={cal.events}
-            primaryColor={colors.primary_color ?? '#3B82F6'}
-            conflict={cal.conflict}
-            onCreateEvent={cal.createEvent}
-            onUpdateEvent={cal.updateEvent}
-            onDeleteEvent={(id, scope) => { cal.deleteEvent(id, scope).then(undo.offer) }}
-            onDismissConflict={cal.dismissConflict}
-            jumpToEvent={calendarJump}
-            onJumpHandled={() => setCalendarJump(null)}
-          />
-        )}
-        {activeModule === 'lists' && (
-          <Lists
-            lists={lists.lists}
-            listItems={lists.listItems}
-            onCreateList={lists.createList}
-            onUpdateListTitle={lists.updateListTitle}
-            onDeleteList={(id) => { lists.deleteList(id).then(undo.offer) }}
-            onCloneList={lists.cloneList}
-            onCreateItem={lists.createItem}
-            onToggleItem={lists.toggleItem}
-            onUpdateItemText={lists.updateItemText}
-            onSetItemDue={lists.setItemDue}
-            onDeleteItem={(id) => { lists.deleteItem(id).then(undo.offer) }}
-            onClearCompleted={(listId) => { lists.clearCompleted(listId).then(undo.offer) }}
-            onReorderItems={lists.reorderItems}
-            onReorderLists={lists.reorderLists}
-            focusListId={listsFocusId}
-            onFocusHandled={() => setListsFocusId(null)}
-          />
-        )}
-        {activeModule === 'notes' && (
-          <Notes
-            notes={notes.notes}
-            onCreateNote={notes.createNote}
-            saver={notes.saver}
-            onDeleteNote={(id) => { notes.deleteNote(id).then(undo.offer) }}
-            onTogglePin={notes.togglePin}
-            onReorderNotes={notes.reorderNotes}
-            focusNoteId={notesFocusId}
-            onFocusHandled={() => setNotesFocusId(null)}
-          />
-        )}
-        {activeModule === 'bookmarks' && (
-          <Bookmarks
-            bookmarks={bookmarks.bookmarks}
-            error={bookmarks.error}
-            onClearError={bookmarks.clearError}
-            onCreate={bookmarks.createBookmark}
-            onUpdate={bookmarks.updateBookmark}
-            onRefreshPreview={bookmarks.refreshPreview}
-            onDelete={(id) => { bookmarks.deleteBookmark(id).then(undo.offer) }}
-            onRenameTag={bookmarks.renameTag}
-            onReorder={bookmarks.reorderBookmarks}
-            onDeleteTag={(tag) => { bookmarks.deleteTag(tag).then(undo.offer) }}
-            focusBookmarkId={bookmarksFocusId}
-            onFocusHandled={() => setBookmarksFocusId(null)}
-          />
-        )}
-        {activeModule === 'expenses' && (
-          <Expenses
-            room={room.name}
-            expenses={expenses.expenses}
-            people={expenses.people}
-            accounts={expenses.accounts}
-            recurrences={expenses.recurrences}
-            onUpdateRecurrence={expenses.updateRecurrence}
-            onDeleteRecurrence={(id) => { expenses.deleteRecurrence(id).then(undo.offer) }}
-            roomMembers={presence}
-            onCreateAccount={expenses.createAccount}
-            onUpdateAccount={expenses.updateAccount}
-            onDeleteAccount={(id) => { expenses.deleteAccount(id).then(undo.offer) }}
-            error={expenses.error}
-            onClearError={expenses.clearError}
-            onCreate={expenses.createExpense}
-            onUpdate={expenses.updateExpense}
-            onDelete={(id) => { expenses.deleteExpense(id).then(undo.offer) }}
-            onAddPerson={expenses.addPerson}
-            onUpdatePerson={expenses.updatePerson}
-            onDeletePerson={expenses.personDelete ? expenses.deletePerson : undefined}
-          />
-        )}
+        {/* Un fallo al pintar un módulo no se lleva el resto de la sala. */}
+        <ErrorBoundary key={activeModule ?? 'grid'} onBack={activeModule === null ? undefined : () => setActiveModule(null)}>
+          {activeModule === null && <ModuleGrid onSelect={setActiveModule} notice={!showSettings && <PushPrompt room={room.name} />} />}
+          {activeModule === 'calendar' && (
+            <Calendar
+              lists={lists.lists}
+              listItems={lists.listItems}
+              onOpenList={openList}
+              events={cal.events}
+              primaryColor={colors.primary_color ?? '#3B82F6'}
+              conflict={cal.conflict}
+              onCreateEvent={cal.createEvent}
+              onUpdateEvent={cal.updateEvent}
+              onDeleteEvent={(id, scope) => { cal.deleteEvent(id, scope).then(undo.offer) }}
+              onDismissConflict={cal.dismissConflict}
+              jumpToEvent={calendarJump}
+              onJumpHandled={() => setCalendarJump(null)}
+            />
+          )}
+          {activeModule === 'lists' && (
+            <Lists
+              lists={lists.lists}
+              listItems={lists.listItems}
+              onCreateList={lists.createList}
+              onUpdateListTitle={lists.updateListTitle}
+              onDeleteList={(id) => { lists.deleteList(id).then(undo.offer) }}
+              onCloneList={lists.cloneList}
+              onCreateItem={lists.createItem}
+              onToggleItem={lists.toggleItem}
+              onUpdateItemText={lists.updateItemText}
+              onSetItemDue={lists.setItemDue}
+              onDeleteItem={(id) => { lists.deleteItem(id).then(undo.offer) }}
+              onClearCompleted={(listId) => { lists.clearCompleted(listId).then(undo.offer) }}
+              onReorderItems={lists.reorderItems}
+              onReorderLists={lists.reorderLists}
+              focusListId={listsFocusId}
+              onFocusHandled={() => setListsFocusId(null)}
+            />
+          )}
+          {activeModule === 'notes' && (
+            <Notes
+              notes={notes.notes}
+              onCreateNote={notes.createNote}
+              saver={notes.saver}
+              onDeleteNote={(id) => { notes.deleteNote(id).then(undo.offer) }}
+              onTogglePin={notes.togglePin}
+              onReorderNotes={notes.reorderNotes}
+              focusNoteId={notesFocusId}
+              onFocusHandled={() => setNotesFocusId(null)}
+            />
+          )}
+          {activeModule === 'bookmarks' && (
+            <Bookmarks
+              bookmarks={bookmarks.bookmarks}
+              error={bookmarks.error}
+              onClearError={bookmarks.clearError}
+              onCreate={bookmarks.createBookmark}
+              onUpdate={bookmarks.updateBookmark}
+              onRefreshPreview={bookmarks.refreshPreview}
+              onDelete={(id) => { bookmarks.deleteBookmark(id).then(undo.offer) }}
+              onRenameTag={bookmarks.renameTag}
+              onReorder={bookmarks.reorderBookmarks}
+              onDeleteTag={(tag) => { bookmarks.deleteTag(tag).then(undo.offer) }}
+              focusBookmarkId={bookmarksFocusId}
+              onFocusHandled={() => setBookmarksFocusId(null)}
+            />
+          )}
+          {activeModule === 'expenses' && (
+            <Expenses
+              room={room.name}
+              expenses={expenses.expenses}
+              people={expenses.people}
+              accounts={expenses.accounts}
+              recurrences={expenses.recurrences}
+              onUpdateRecurrence={expenses.updateRecurrence}
+              onDeleteRecurrence={(id) => { expenses.deleteRecurrence(id).then(undo.offer) }}
+              roomMembers={presence}
+              onCreateAccount={expenses.createAccount}
+              onUpdateAccount={expenses.updateAccount}
+              onDeleteAccount={(id) => { expenses.deleteAccount(id).then(undo.offer) }}
+              error={expenses.error}
+              onClearError={expenses.clearError}
+              onCreate={expenses.createExpense}
+              onUpdate={expenses.updateExpense}
+              onDelete={(id) => { expenses.deleteExpense(id).then(undo.offer) }}
+              onAddPerson={expenses.addPerson}
+              onUpdatePerson={expenses.updatePerson}
+              onDeletePerson={expenses.personDelete ? expenses.deletePerson : undefined}
+            />
+          )}
+        </ErrorBoundary>
       </main>
 
       {undo.toast && (
