@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './app.css'
 import './features/auth/auth.css'
 import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
-import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
+import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, holdWrites, switchRoom, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
 import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson } from './types'
 import type { ExpenseData } from './features/expenses/useExpenses'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
 import { parseInviteHash } from './features/invite/inviteLink'
+import { parseEventLink } from './features/push/eventLink'
+import { hasUnsavedChanges } from './shared/unsaved'
+import { useBackLayer, BACK_LEVEL } from './shared/useBackLayer'
 
 interface AccessGranted {
   room: Room
@@ -49,11 +52,15 @@ export default function App() {
   // tarda la respuesta del servidor. Con un enlace compartido y varias salas,
   // no se entra: hay que elegir dónde guardarlo.
   const [chooseForLink] = useState(() => sharedLink !== null && getStoredRooms().length > 1)
-  const [storedRoom] = useState(() => {
+  const [storedRoom, setStoredRoom] = useState(() => {
     if (invitedRoom) return getStoredRoom(invitedRoom)
     return chooseForLink ? null : getLastRoom()
   })
   const [checkingStoredRoom, setCheckingStoredRoom] = useState(() => storedRoom !== null)
+  // Evento de un aviso tocado: se abre en cuanto se está en su sala.
+  const [eventTarget, setEventTarget] = useState(() => parseEventLink(window.location.hash))
+  // Aviso tocado con cambios sin guardar a la vista: se pregunta antes de saltar.
+  const [askTarget, setAskTarget] = useState<typeof eventTarget>(null)
 
   // Quita los parámetros de la URL: si no, recargar la página volvería a
   // ofrecer guardar el mismo enlace.
@@ -78,6 +85,50 @@ export default function App() {
   }, [])
 
   const handleSharedHandled = useCallback(() => setSharedLink(null), [])
+  const handleEventTargetHandled = useCallback(() => setEventTarget(null), [])
+
+  useBackLayer(askTarget !== null, BACK_LEVEL.popover, () => setAskTarget(null))
+
+  // Lleva a la sala del aviso (si es otra, entrando como al elegirla a mano).
+  const openTarget = useCallback((target: NonNullable<typeof eventTarget>) => {
+    setAskTarget(null)
+    if (room?.name !== target.room) {
+      const stored = getStoredRoom(target.room)
+      // Sala que ya no está guardada en este dispositivo: se deja como está.
+      if (!stored) return
+      if (room) {
+        holdWrites()
+        switchRoom(room.name)
+        setRoom(null)
+      }
+      setEntryNotice(null)
+      setStoredRoom(stored)
+      setCheckingStoredRoom(true)
+    }
+    setEventTarget(target)
+  }, [room])
+
+  // Con la app ya abierta, el service worker pasa el enlace del aviso tocado.
+  const onNotificationRef = useRef<(url: string) => void>(() => {})
+  useEffect(() => {
+    onNotificationRef.current = url => {
+      const target = parseEventLink(url)
+      if (!target || checkingStoredRoom) return
+      if (hasUnsavedChanges()) setAskTarget(target)
+      else openTarget(target)
+    }
+  }, [checkingStoredRoom, openTarget])
+
+  useEffect(() => {
+    const worker = navigator.serviceWorker
+    if (!worker) return
+    function onMessage(e: MessageEvent) {
+      if (e.data?.type === 'open-url') onNotificationRef.current(e.data.url)
+    }
+    worker.addEventListener('message', onMessage)
+    worker.startMessages()
+    return () => worker.removeEventListener('message', onMessage)
+  }, [])
 
   // Identidad estable: Dashboard la usa como dependencia de un listener de
   // socket persistente y no debe re-registrarse en cada render.
@@ -109,12 +160,14 @@ export default function App() {
           clearQueue(storedRoom.name)
         }
         setEntryNotice(typeof msg === 'string' ? msg : null)
+        setEventTarget(null)
         setCheckingStoredRoom(false)
       },
     }, () => {
       // Sin respuesta de red: puede ser un corte temporal, no una sala
       // inválida — se deja la sala guardada intacta y simplemente se
       // muestra la pantalla de entrada normal (el usuario puede reintentar).
+      setEventTarget(null)
       setCheckingStoredRoom(false)
     })
     socket.emit('join-room', buildJoinPayload(storedRoom))
@@ -140,6 +193,13 @@ export default function App() {
           <button className="btn-primary" onClick={applyUpdate}>Recargar</button>
         </div>
       )}
+      {askTarget && (
+        <div className="update-banner update-banner--ask" role="alertdialog" aria-label="Abrir el evento del aviso">
+          <span>Tienes cambios sin guardar. Si abres el evento del aviso se perderán.</span>
+          <button className="btn-ghost" onClick={() => setAskTarget(null)}>Ahora no</button>
+          <button className="btn-primary" onClick={() => openTarget(askTarget)}>Abrir evento</button>
+        </div>
+      )}
       {!room ? (
         <RoomEntry
           notice={entryNotice ?? (!sharedLink ? null : chooseForLink
@@ -150,6 +210,7 @@ export default function App() {
           onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData) => {
             setEntryNotice(null)
             setInvitedRoom(null)
+            if (eventTarget && eventTarget.room !== r.name) setEventTarget(null)
             setRoom(r)
             setInitialEvents(ev)
             setInitialLists(lists)
@@ -170,6 +231,8 @@ export default function App() {
           initialExpenses={initialExpenses}
           sharedLink={sharedLink}
           onSharedHandled={handleSharedHandled}
+          eventTarget={eventTarget?.room === room.name ? eventTarget : null}
+          onEventTargetHandled={handleEventTargetHandled}
           onLeave={handleLeave}
           onUpdateRoom={setRoom}
         />

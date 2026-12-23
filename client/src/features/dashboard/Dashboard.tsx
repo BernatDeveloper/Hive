@@ -43,6 +43,9 @@ interface Props {
   // confirmación) en cuanto se entra a la sala. `onSharedHandled` lo consume.
   sharedLink?: SharedLink | null
   onSharedHandled?: () => void
+  // Aviso tocado: abre ese evento en el calendario.
+  eventTarget?: { eventId: string } | null
+  onEventTargetHandled?: () => void
   onLeave: (message?: string) => void
   onUpdateRoom: (room: Room) => void
 }
@@ -87,7 +90,7 @@ const IconInvite = () => (
   </svg>
 )
 
-export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, sharedLink, onSharedHandled, onLeave, onUpdateRoom }: Props) {
+export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, sharedLink, onSharedHandled, eventTarget, onEventTargetHandled, onLeave, onUpdateRoom }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
@@ -130,6 +133,22 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
     setActiveModule('bookmarks')
     setBookmarksFocusId(bookmarkId)
   }
+
+  // Se aplica durante el render, como el resto de "pedidos" de navegación. Si el
+  // evento ya no existe, se queda en el calendario.
+  const [appliedTarget, setAppliedTarget] = useState<typeof eventTarget>(null)
+  if (eventTarget && eventTarget !== appliedTarget) {
+    setAppliedTarget(eventTarget)
+    setActiveModule('calendar')
+    setCalendarJump(cal.events.find(e => e.id === eventTarget.eventId) ?? null)
+    setShowSettings(false)
+    setShowSearch(false)
+    setShowInvite(false)
+    setShowPeople(false)
+  }
+  useEffect(() => {
+    if (eventTarget) onEventTargetHandled?.()
+  }, [eventTarget, onEventTargetHandled])
 
   // "Atrás" vuelve al Dashboard desde un módulo en vez de salir de la app.
   useBackLayer(activeModule !== null, BACK_LEVEL.module, () => setActiveModule(null))

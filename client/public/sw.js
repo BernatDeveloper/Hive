@@ -26,8 +26,13 @@ self.addEventListener('notificationclick', (event) => {
   const url = event.notification.data?.url || '/'
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
-      const open = wins.find((w) => 'focus' in w)
-      return open ? open.focus() : clients.openWindow(url)
+      // Solo sirve una ventana de la app ('/'), no la de privacidad.
+      const open = wins.find((w) => 'focus' in w && new URL(w.url).pathname === '/')
+      if (!open) return clients.openWindow(url)
+      // Navegar recargaría la app; el enlace se le pasa por mensaje.
+      // El mensaje primero: que no se pierda si el navegador rechaza el foco.
+      open.postMessage({ type: 'open-url', url })
+      return open.focus()
     })
   )
 })

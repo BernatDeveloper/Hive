@@ -49,7 +49,14 @@ test('reminderPayload: dice lo que falta de verdad y de qué sala es', () => {
   assert.equal(body(1440 * MIN), 'Es dentro de 1 día · familia')
   assert.equal(body(2880 * MIN), 'Es dentro de 2 días · familia')
   assert.equal(body(-MIN), 'Empieza ahora · familia')
-  assert.deepEqual(reminderPayload(ev, START, START), { title: 'Cena', body: 'Empieza ahora · familia', url: '/', eventId: 'e1' })
+  assert.deepEqual(reminderPayload(ev, START, START), { title: 'Cena', body: 'Empieza ahora · familia', url: '/#room=familia&event=e1', eventId: 'e1' })
+})
+
+test('reminderPayload: el enlace aguanta nombres de sala con espacios y símbolos', () => {
+  const { url } = reminderPayload({ id: 'e1', room: 'Casa & piso #2', title: 'Cena' }, START, START)
+  const params = new URLSearchParams(url.slice(url.indexOf('#') + 1))
+  assert.equal(params.get('room'), 'Casa & piso #2')
+  assert.equal(params.get('event'), 'e1')
 })
 
 const failure = statusCode => Object.assign(new Error('x'), { statusCode })

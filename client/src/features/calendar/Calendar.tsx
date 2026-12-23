@@ -170,6 +170,8 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
   // patrón que el resto de la app); navegar la vista toca `calendarRef`
   // (imperativo) y por eso sigue en un efecto aparte.
   const [appliedJumpEventId, setAppliedJumpEventId] = useState<string | null>(null)
+  // Sin pedido pendiente se olvida el anterior: se puede volver a pedir el mismo.
+  if (!jumpToEvent && appliedJumpEventId) setAppliedJumpEventId(null)
   if (jumpToEvent && jumpToEvent.id !== appliedJumpEventId) {
     setAppliedJumpEventId(jumpToEvent.id)
     setModal({ open: true, event: jumpToEvent })
@@ -589,6 +591,8 @@ export default function Calendar({ events, primaryColor = '#3B82F6', conflict, o
 
       {modal.open && (
         <EventModal
+          // Otro evento = formulario nuevo, no los campos del anterior.
+          key={modal.event?.id ?? 'new'}
           event={modal.event}
           start={modal.start}
           end={modal.end}

@@ -309,6 +309,7 @@ antes.)
 
 ### Envío de recordatorios
 - Los eventos nuevos llevan por defecto 30 min antes (`DEFAULT_REMINDER` en `options.ts`); "Sin recordatorio" es la última opción. Los ya creados y los importados no cambian
+- Tocar un aviso abre su evento. El enlace es `/#room=<sala>&event=<id>` (`reminderPayload`; lo lee `features/push/eventLink.ts`). Sin ventana de la app, `sw.js` abre una con ese enlace; con ella abierta, se lo pasa con `postMessage` (`open-url`), sin recargar. `App` cambia de sala si hace falta (solo a salas guardadas) y, con cambios sin guardar (`shared/unsaved.ts`, alimentado por `useDiscardGuard`), pregunta antes. Un evento borrado deja en el calendario
 - Pasada cada 20 s. `reminderState`: `due` desde `inicio - antelación` hasta 15 min después del inicio; más tarde se descarta. El texto dice lo que falta de verdad ("Empieza en 1 h 30 min · sala")
 - `deliver`: `urgency: 'high'` (sin ella Android lo aplaza en reposo), `TTL` hasta el fin de ese margen, 2 reintentos en fallos de red/429/5xx; 404/410 borra la suscripción. Cada recordatorio deja en el log cuántos envíos fueron bien
 - `test-push` `{ room, endpoint }` → ack `{ ok, error? }`: aviso de prueba solo a este dispositivo (5/min por socket). Botón "Enviar aviso de prueba" en Ajustes
