@@ -65,3 +65,11 @@ test('nextTimestamp: encadenado varias veces sigue siendo creciente', () => {
     t = next
   }
 })
+
+test('zonedWallTimeToInstant: horas cercanas al cambio de horario', () => {
+  const at = wall => new Date(zonedWallTimeToInstant(wall, 'Europe/Madrid')).toISOString()
+  assert.equal(at('2027-03-28T01:30'), '2027-03-28T00:30:00.000Z') // antes del salto
+  assert.equal(at('2027-03-28T02:30'), '2027-03-28T01:30:00.000Z') // no existe → 03:30
+  assert.equal(at('2027-10-31T01:30'), '2027-10-30T23:30:00.000Z') // antes del atraso
+  assert.equal(at('2027-10-31T02:30'), '2027-10-31T00:30:00.000Z') // repetida → la primera
+})

@@ -1,87 +1,60 @@
 import { randomUUID } from 'node:crypto'
+import { instantToWallTime, zonedWallTimeToInstant } from '../lib/time.js'
 
 // Generación de instancias de eventos recurrentes. Módulo puro: no toca la DB.
 
-function localDate(dateStr) {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, m - 1, d, 12) // local noon
+// Las fechas son "YYYY-MM-DD" y se calculan en UTC: solo calendario, sin horas.
+const parts = dateStr => dateStr.split('-').map(Number)
+const fmt = ms => new Date(ms).toISOString().slice(0, 10)
+const addDays = (dateStr, n) => {
+  const [y, m, d] = parts(dateStr)
+  return fmt(Date.UTC(y, m - 1, d + n))
+}
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+
+// El día `day` del mes que cae `n` meses después; en un mes más corto, el último.
+function inMonth(dateStr, n, day) {
+  const [y, m] = parts(dateStr)
+  const lastDay = new Date(Date.UTC(y, m + n, 0)).getUTCDate()
+  return fmt(Date.UTC(y, m - 1 + n, Math.min(day, lastDay)))
 }
 
-function fmtDate(d) {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+// Regla → [número de instancias, fecha de la instancia `i`].
+const RULES = {
+  daily: [365, (s, i) => addDays(s, i)],
+  weekly: [104, (s, i) => addDays(s, i * 7)],
+  monthly: [36, (s, i) => inMonth(s, i, parts(s)[2])],
+  'monthly-first': [36, (s, i) => inMonth(s, i, 1)],
+  'monthly-last': [36, (s, i) => inMonth(s, i, 31)],
+  annual: [10, (s, i) => inMonth(s, i * 12, parts(s)[2])],
 }
 
-function addDays(dateStr, n) {
-  const d = localDate(dateStr)
-  d.setDate(d.getDate() + n)
-  return fmtDate(d)
-}
-
-function addMonths(dateStr, n) {
-  const d = localDate(dateStr)
-  d.setMonth(d.getMonth() + n)
-  return fmtDate(d)
-}
-
-function firstOfMonth(dateStr, n) {
-  const d = localDate(dateStr)
-  d.setMonth(d.getMonth() + n)
-  d.setDate(1)
-  return fmtDate(d)
-}
-
-function lastOfMonth(dateStr, n) {
-  const d = localDate(dateStr)
-  d.setMonth(d.getMonth() + n + 1)
-  d.setDate(0)
-  return fmtDate(d)
-}
-
-export function generateRecurrenceInstances(baseEvent, rule) {
+// Un evento con hora llega como instante UTC: las fechas se calculan sobre su
+// hora local en `timeZone` y cada instancia conserva esa hora (y su duración)
+// aunque cambie el horario. Día completo: fechas flotantes, sin zona.
+export function generateRecurrenceInstances(baseEvent, rule, timeZone = 'Europe/Madrid') {
   const recurrenceId = randomUUID()
   const hasTime = baseEvent.start.includes('T')
-  const startPart = baseEvent.start.slice(0, 10)
-  const startTime = hasTime ? baseEvent.start.slice(10) : ''
-  const endPart = baseEvent.end.slice(0, 10)
-  const endTime = hasTime ? baseEvent.end.slice(10) : ''
-  const diffDays = Math.round((localDate(endPart) - localDate(startPart)) / 86400000)
+  const startMs = hasTime ? Date.parse(baseEvent.start) : 0
+  const durationMs = hasTime ? Date.parse(baseEvent.end) - startMs : 0
+  const wall = hasTime ? instantToWallTime(startMs, timeZone) : baseEvent.start
+  const startDate = wall.slice(0, 10)
+  const diffDays = hasTime ? 0 : daysBetween(startDate, baseEvent.end.slice(0, 10))
 
-  const startDates = []
-  switch (rule) {
-    case 'daily':
-      for (let i = 0; i < 365; i++) startDates.push(addDays(startPart, i))
-      break
-    case 'weekly':
-      for (let i = 0; i < 104; i++) startDates.push(addDays(startPart, i * 7))
-      break
-    case 'monthly':
-      for (let i = 0; i < 36; i++) startDates.push(addMonths(startPart, i))
-      break
-    case 'monthly-first':
-      for (let i = 0; i < 36; i++) startDates.push(firstOfMonth(startPart, i))
-      break
-    case 'monthly-last':
-      for (let i = 0; i < 36; i++) startDates.push(lastOfMonth(startPart, i))
-      break
-    case 'annual':
-      for (let i = 0; i < 10; i++) {
-        const d = localDate(startPart)
-        d.setFullYear(d.getFullYear() + i)
-        startDates.push(fmtDate(d))
-      }
-      break
+  function timesFor(date) {
+    if (!hasTime) return { start: date, end: addDays(date, diffDays) }
+    const ms = zonedWallTimeToInstant(date + wall.slice(10), timeZone)
+    return { start: new Date(ms).toISOString(), end: new Date(ms + durationMs).toISOString() }
   }
+
+  const [count, dateAt] = Object.hasOwn(RULES, rule) ? RULES[rule] : [0]
 
   return {
     recurrenceId,
-    instances: startDates.map(s => ({
+    instances: Array.from({ length: count }, (_, i) => ({
       id: randomUUID(),
       title: baseEvent.title,
-      start: s + startTime,
-      end: addDays(s, diffDays) + endTime,
+      ...timesFor(dateAt(startDate, i)),
       description: baseEvent.description ?? '',
       color: baseEvent.color ?? null,
       recurrence_rule: rule,

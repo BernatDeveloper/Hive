@@ -28,17 +28,15 @@ describe('eventsToICS', () => {
     expect(ics).toMatch(/DTEND:20260615T103000Z/)
   })
 
-  test('agrupa por recurrence_id: una serie de N instancias produce un solo VEVENT con RRULE;COUNT=N', () => {
-    const recurrence_id = 'rec-1'
+  test('una serie exporta cada fecha con su UID, sin RRULE', () => {
     const events = [1, 2, 3].map(i => makeEvent({
       id: `ev-${i}`, start: `2026-06-${14 + i}`, end: `2026-06-${15 + i}`,
-      recurrence_id, recurrence_rule: 'daily',
+      recurrence_id: 'rec-1', recurrence_rule: 'daily',
     }))
     const ics = eventsToICS(events, 'Mi calendario')
-    expect((ics.match(/BEGIN:VEVENT/g) ?? []).length).toBe(1)
-    expect(ics).toContain('RRULE:FREQ=DAILY;COUNT=3')
-    // Usa el primer evento del grupo (orden por start) como representante.
-    expect(ics).toContain('UID:ev-1@hive')
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(3)
+    expect(ics).toContain('UID:ev-3@hive')
+    expect(ics).not.toContain('RRULE')
   })
 
   test('eventos sueltos (sin recurrence_id) van cada uno en su propio VEVENT', () => {
@@ -70,7 +68,7 @@ describe('eventsToICS', () => {
   })
 })
 
-describe('series sin regla simple (importadas)', () => {
+describe('series importadas', () => {
   test('exporta cada fecha, no solo la primera', () => {
     const base = { room: 'r', title: 'Clase', description: '', color: null, recurrence_rule: null, recurrence_id: 's1', reminder_offset: null, reminder_sent: 0 as const, updated_at: '', last_editor_name: null, last_editor_color: null }
     const ics = eventsToICS([

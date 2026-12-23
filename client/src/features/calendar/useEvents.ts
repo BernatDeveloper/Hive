@@ -64,7 +64,9 @@ export function useEvents(room: string, initial: Event[]) {
     dismissConflict: () => setConflict(null),
     createEvent: (data: Partial<Event>) => {
       const identity = getIdentity(room)
-      emitWrite('create-event', { room, event: { ...data, editor_name: identity.name, editor_color: identity.color } })
+      // La zona en la que se han elegido fecha y hora: con ella genera el servidor las series.
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+      emitWrite('create-event', { room, event: { ...data, timezone, editor_name: identity.name, editor_color: identity.color } })
     },
     updateEvent: (data: EventSavePayload, scope?: RecurrenceScope) => {
       const identity = getIdentity(room)
