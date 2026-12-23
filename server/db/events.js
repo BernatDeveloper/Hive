@@ -112,6 +112,7 @@ function seriesFields(event) {
     reminder_offset: sanitizeReminderOffset(event.reminder_offset),
     last_editor_name: sanitizeEditorName(event.editor_name),
     last_editor_color: sanitizeColor(event.editor_color),
+    updated_at: new Date().toISOString(),
   }
 }
 
@@ -120,7 +121,7 @@ export function updateSeries(event) {
   db.prepare(`
     UPDATE event
     SET title = @title, description = @description, color = @color,
-        reminder_offset = @reminder_offset, updated_at = datetime('now'),
+        reminder_offset = @reminder_offset, updated_at = @updated_at,
         last_editor_name = @last_editor_name, last_editor_color = @last_editor_color
     WHERE recurrence_id = @recurrence_id
   `).run(seriesFields(event))
@@ -134,7 +135,7 @@ export function updateSeriesFuture(event, recurrenceId, fromStart) {
   db.prepare(`
     UPDATE event
     SET title = @title, description = @description, color = @color,
-        reminder_offset = @reminder_offset, recurrence_id = @newRid, updated_at = datetime('now'),
+        reminder_offset = @reminder_offset, recurrence_id = @newRid, updated_at = @updated_at,
         last_editor_name = @last_editor_name, last_editor_color = @last_editor_color
     WHERE recurrence_id = @recurrence_id AND start >= @fromStart
   `).run({ ...seriesFields(event), recurrence_id: recurrenceId, newRid, fromStart })
@@ -149,7 +150,7 @@ export function updateEventDetach(event) {
         description = @description, color = @color,
         reminder_offset = @reminder_offset,
         recurrence_id = NULL, recurrence_rule = NULL,
-        updated_at = datetime('now'),
+        updated_at = @updated_at,
         last_editor_name = @last_editor_name, last_editor_color = @last_editor_color
     WHERE id = @id
   `).run(seriesFields(event))

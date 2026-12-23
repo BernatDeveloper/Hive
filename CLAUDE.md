@@ -656,7 +656,7 @@ db/
   connection.js       instancia better-sqlite3 (export `db`) + PRAGMA journal_mode=WAL, foreign_keys=ON
   editor.js           sanitizeEditorName/sanitizeEditorColor — saneado de la identidad de quien edita, compartido por notes/bookmarks/lists
   schema.js           createSchema() — CREATE TABLE IF NOT EXISTS + todos los índices (esquema completo, sin ALTER)
-  migrations.js       runMigrations() — addColumnIfMissing(table, column, definition): ALTER TABLE ADD COLUMN si PRAGMA table_info dice que falta (idempotente); hoy añade note.pinned y las tres columnas de atribución de bookmark y de list (ignora una tabla que aún no existe)
+  migrations.js       runMigrations() — addColumnIfMissing(table, column, definition): ALTER TABLE ADD COLUMN si PRAGMA table_info dice que falta (idempotente); hoy añade note.pinned y las tres columnas de atribución de bookmark y de list (ignora una tabla que aún no existe); convierte a ISO con `Z` los `event.updated_at` antiguos sin zona
   migrations.test.js  unit: crea a mano la tabla `note` con el esquema ANTERIOR (sin la columna nueva, simulando una hive.db real de antes de este cambio) y comprueba que runMigrations() la añade con un valor por defecto sano; idempotencia
   imports.js          eventos importados de .ics: pendingImports / insertImported / deleteImport sobre `event_import`
   quotas.js           countInRoom / hasRoomFor (lista cerrada de tablas), countRooms, countItemsInList
