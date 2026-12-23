@@ -65,6 +65,13 @@ function moveExpensesToDefaultAccount() {
   })()
 }
 
+// Las ediciones de series guardaban `updated_at` con datetime('now'): es UTC,
+// pero sin zona, y el cliente lo leía como hora local.
+function addZoneToEventTimestamps() {
+  if (db.prepare('PRAGMA table_info(event)').all().length === 0) return
+  db.exec("UPDATE event SET updated_at = replace(updated_at, ' ', 'T') || '.000Z' WHERE updated_at LIKE '____-__-__ __:__:__'")
+}
+
 export function runMigrations() {
   allowPushInSeveralRooms()
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
@@ -83,4 +90,5 @@ export function runMigrations() {
   moveExpensesToDefaultAccount()
   addColumnIfMissing('expense', 'tag', 'TEXT')
   addColumnIfMissing('expense', 'recurrence_id', 'TEXT')
+  addZoneToEventTimestamps()
 }
