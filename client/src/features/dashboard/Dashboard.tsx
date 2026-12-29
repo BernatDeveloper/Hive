@@ -374,6 +374,8 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onSetMeal={menu.setMeal}
               onSetSlots={menu.setSlots}
               online={online}
+              lists={lists.lists}
+              onAddItem={lists.addItemConfirmed}
               onCopyWeek={menu.copyWeek}
               onCopied={(copied, undoToken) => undo.offer({ undoToken, message: copied === 1 ? '1 comida copiada' : `${copied} comidas copiadas` })}
             />

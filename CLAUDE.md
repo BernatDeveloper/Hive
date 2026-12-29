@@ -204,7 +204,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 ### Menú semanal: `meal`
 - `(room, date, slot)` es la clave primaria: un texto (≤200) por día y hueco, con `updated_at` y atribución. `date` es `YYYY-MM-DD`; `slot` es `breakfast` | `snack_am` | `lunch` | `snack_pm` | `dinner`. Gana la última escritura
 - `room.meal_slots` (JSON, null = `['lunch','dinner']`): huecos que muestra la sala, en el orden del día. Desactivar uno no borra sus comidas
-- Interfaz en `features/menu/`: semana de lunes a domingo; las escrituras son optimistas (`useMeals`). Sin `mealSlots` en `access-granted` (servidor anterior) el módulo no se ofrece. Una celda en edición se guarda al perder el foco, al desmontarse y al ocultar la app, y solo si cambió. "Copiar semana anterior" requiere conexión (no pasa por la cola offline) y ofrece deshacer
+- Interfaz en `features/menu/`: semana de lunes a domingo; las escrituras son optimistas (`useMeals`). Sin `mealSlots` en `access-granted` (servidor anterior) el módulo no se ofrece. Una celda en edición se guarda al perder el foco, al desmontarse y al ocultar la app, y solo si cambió. "Copiar semana anterior" requiere conexión (no pasa por la cola offline) y ofrece deshacer. "Lista de la compra" (`ShoppingDialog`) añade un ítem por línea (máx. 100) a la lista elegida con `create-list-item` y ack; lo no confirmado se queda en el texto
 
 ## Eventos Socket.io
 
@@ -236,7 +236,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `update-list` | `{ room, id, title, editor_name?, editor_color? }` | `list-updated` (room broadcast) — renombrar, sin control de versión (last-write-wins) |
 | `clone-list` | `{ room, id, editor_name?, editor_color? }` | `list-cloned` (`{ list, items }`, room broadcast) — duplica la lista con todos sus ítems, sin marcar; título `"<original> (copia)"` |
 | `delete-list` | `{ room, id }` | `list-deleted` (broadcast) + ack `{ undoToken, label }` (borra en cascada los ítems; el undo los restaura) |
-| `create-list-item` | `{ room, listId, text, editor_name?, editor_color? }` | `list-item-created` (room broadcast) y a continuación **`list-updated`** con la lista ya con su nueva atribución (`markModified` en `sockets/lists.js`; igual en las demás acciones sobre ítems) |
+| `create-list-item` | `{ room, listId, text, editor_name?, editor_color? }` (ack opcional `{ ok }`) | `list-item-created` (room broadcast) y a continuación **`list-updated`** con la lista ya con su nueva atribución (`markModified` en `sockets/lists.js`; igual en las demás acciones sobre ítems) |
 | `toggle-list-item` | `{ room, id, checked, editor_name?, editor_color? }` | `list-item-updated` (room broadcast) |
 | `update-list-item` | `{ room, id, text, editor_name?, editor_color? }` | `list-item-updated` (room broadcast) — editar el texto; mismo evento que el toggle, el cliente solo reemplaza el ítem por id |
 | `set-list-item-due` | `{ room, id, due_date, editor_name?, editor_color? }` | `list-item-updated` + `list-updated`. `due_date` = `YYYY-MM-DD` de un día que exista, o `null` para quitarla; otro valor o sin cambios no difunde nada |

@@ -54,15 +54,17 @@ export function registerListHandlers(io, socket) {
     broadcast(io, room, 'list-cloned', result)
   })
 
-  safeAuthedOn(socket, 'create-list-item', 'list-error', { message: 'No se pudo añadir el ítem' }, (payload) => {
+  safeAuthedOn(socket, 'create-list-item', 'list-error', { message: 'No se pudo añadir el ítem' }, (payload, ack) => {
     const { room, listId, text } = payload
-    if (!str(listId, MAX.id) || !belongsToRoom('list', listId, room)) return
+    const rejected = () => ack?.({ ok: false })
+    if (!str(listId, MAX.id) || !belongsToRoom('list', listId, room)) return rejected()
     const safeText = typeof text === 'string' ? text.trim() : ''
-    if (!safeText || safeText.length > MAX.listItemText) return
-    if (!withinQuota(socket, 'list-error', 'list_item', room)) return
+    if (!safeText || safeText.length > MAX.listItemText) return rejected()
+    if (!withinQuota(socket, 'list-error', 'list_item', room)) return rejected()
     const item = createListItem(listId, room, safeText)
     broadcast(io, room, 'list-item-created', item)
     markModified(room, listId, payload)
+    ack?.({ ok: true })
   })
 
   safeAuthedOn(socket, 'toggle-list-item', 'list-error', { message: 'No se pudo actualizar el ítem' }, (payload) => {

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import './menu.css'
-import type { Meal, MealSlot } from '../../types'
+import type { List, Meal, MealSlot } from '../../types'
 import type { CopyResult } from './useMeals'
 import { addDaysToDateStr, todayDateStr } from '../calendar/dateUtils'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 import { dayLabel, weekDays, weekLabel, weekStart } from './week'
 import MealCell from './MealCell'
+import ShoppingDialog from './ShoppingDialog'
 
 const SLOT_LABELS: Record<MealSlot, string> = {
   breakfast: 'Desayuno',
@@ -32,9 +33,12 @@ interface Props {
   online: boolean
   onCopyWeek: (from: string, to: string) => Promise<CopyResult>
   onCopied: (copied: number, undoToken: string) => void
+  lists: List[]
+  onAddItem: (listId: string, text: string) => Promise<boolean>
 }
 
-export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMeal, onSetSlots, online, onCopyWeek, onCopied }: Props) {
+export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMeal, onSetSlots, online, onCopyWeek, onCopied, lists, onAddItem }: Props) {
+  const [shopping, setShopping] = useState(false)
   const today = todayDateStr()
   const [monday, setMonday] = useState(() => weekStart(today))
   const [showSlots, setShowSlots] = useState(false)
@@ -99,8 +103,22 @@ export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMea
 
       <div className="menu-copy">
         <button type="button" className="btn-ghost" onClick={copyPrevious} disabled={!online || copying}>Copiar semana anterior</button>
-        <span role="status">{!online ? 'Necesita conexión' : notice?.week === monday ? notice.text : ''}</span>
+        <button type="button" className="btn-ghost" onClick={() => { setNotice(null); setShopping(true) }}>Lista de la compra</button>
+        <span role="status">{notice?.week === monday ? notice.text : !online ? 'Copiar necesita conexión' : ''}</span>
       </div>
+
+      {shopping && (
+        <ShoppingDialog
+          monday={monday}
+          slots={slots}
+          meals={meals}
+          lists={lists}
+          online={online}
+          onAddItem={onAddItem}
+          onDone={(added, title) => setNotice({ week: monday, text: `${added} ${added === 1 ? 'ingrediente añadido' : 'ingredientes añadidos'} a «${title}»` })}
+          onClose={() => setShopping(false)}
+        />
+      )}
 
       <div className="menu-days">
         {weekDays(monday).map(day => (

@@ -77,6 +77,14 @@ export function useLists(room: string, initialLists: List[], initialItems: ListI
     updateListTitle: (id: string, title: string) => emitWrite('update-list', { room, id, title, ...who() }),
     deleteList: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-list', { room, id }, {}),
     createItem: (listId: string, text: string) => emitWrite('create-list-item', { room, listId, text, ...who() }),
+    // Sin cola: quien llama necesita saber si se ha guardado para no perder el texto.
+    addItemConfirmed: (listId: string, text: string): Promise<boolean> => {
+      if (!socket.connected) return Promise.resolve(false)
+      return new Promise(resolve => {
+        socket.timeout(10_000).emit('create-list-item', { room, listId, text, ...who() },
+          (err: unknown, res?: { ok: boolean }) => resolve(!err && res?.ok === true))
+      })
+    },
     toggleItem: (id: string, checked: boolean) => emitWrite('toggle-list-item', { room, id, checked, ...who() }),
     updateItemText: (id: string, text: string) => emitWrite('update-list-item', { room, id, text, ...who() }),
     // Optimista: sin conexión la fecha se ve al momento y se envía al volver.
