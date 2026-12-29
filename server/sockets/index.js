@@ -7,6 +7,7 @@ import { registerExpenseHandlers } from './expenses.js'
 import { registerPushHandlers } from './push.js'
 import { registerPresenceHandlers } from './presence.js'
 import { registerUndoHandlers } from './undo.js'
+import { registerMealHandlers } from './meals.js'
 
 export function registerSocketHandlers(io) {
   io.on('connection', (socket) => {
@@ -19,5 +20,6 @@ export function registerSocketHandlers(io) {
     registerPushHandlers(io, socket)
     registerPresenceHandlers(io, socket)
     registerUndoHandlers(io, socket)
+    registerMealHandlers(io, socket)
   })
 }

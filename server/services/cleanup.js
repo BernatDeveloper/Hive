@@ -4,7 +4,7 @@ import { logger } from '../lib/logger.js'
 const ROOM_INACTIVITY_YEARS = 2
 const EVENT_MAX_AGE_YEARS = 3
 
-// Borra salas sin actividad (evento / ítem de lista / nota / marcador / gasto) en más de 2 años.
+// Borra salas sin actividad (evento / ítem de lista / nota / marcador / gasto / menú) en más de 2 años.
 // TODAS las señales de actividad deben ser anteriores al umbral: usar
 // COALESCE(MAX(x), '') por tabla (no COALESCE(a, b, c), que devuelve el primer
 // valor no nulo y podría quedarse con una señal vieja mientras ignora una
@@ -22,6 +22,7 @@ export function cleanInactiveRooms() {
       AND COALESCE((SELECT MAX(updated_at) FROM bookmark  WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense   WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense_recurrence WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
+      AND COALESCE((SELECT MAX(updated_at) FROM meal      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND r.created_at                                                               < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
   `).all().map(r => r.name)
 
@@ -42,7 +43,8 @@ export function cleanInactiveRooms() {
   logger.info(`Cleanup: ${inactiveRooms.length} inactive rooms deleted`)
 }
 
-// Borra instancias de evento cuyo `end` quedó hace más de 3 años.
+// Borra instancias de evento cuyo `end` quedó hace más de 3 años, y las comidas
+// del menú de antes de esa fecha.
 //
 // CRÍTICO: DELETE directo por fecha sobre filas individuales. NUNCA agrupar
 // por `recurrence_id` ni llamar a deleteSeries/deleteSeriesFuture — cada
@@ -59,6 +61,7 @@ export function cleanOldEvents() {
     .toISOString().slice(0, 10) // "YYYY-MM-DD"
   const info = db.prepare('DELETE FROM event WHERE end < ?').run(threshold)
   if (info.changes > 0) logger.info(`Cleanup: ${info.changes} eventos antiguos borrados`)
+  db.prepare('DELETE FROM meal WHERE date < ?').run(threshold)
 }
 
 export function startCleanupScheduler() {

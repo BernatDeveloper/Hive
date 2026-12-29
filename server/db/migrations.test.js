@@ -176,3 +176,12 @@ test('añade la fecha límite a ítems anteriores, vacía', () => {
   runMigrations()
   assert.equal(db.prepare('SELECT due_date FROM list_item').get().due_date, null)
 })
+
+test('añade los huecos de menú a una sala anterior, sin valor (los de por defecto)', () => {
+  db.exec('DROP TABLE IF EXISTS room')
+  db.exec('CREATE TABLE room (name TEXT PRIMARY KEY, password_hash TEXT)')
+  db.exec("INSERT INTO room VALUES ('vieja', 'x')")
+  runMigrations()
+  runMigrations()
+  assert.equal(db.prepare("SELECT meal_slots FROM room WHERE name = 'vieja'").get().meal_slots, null)
+})

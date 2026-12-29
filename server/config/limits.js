@@ -56,6 +56,7 @@ export const LIMITS = {
     expense_person: 100,
     expense_account: 300,
     expense_recurrence: 200,
+    meal: 10_000,
   },
 
   // ─── HTTP ───
