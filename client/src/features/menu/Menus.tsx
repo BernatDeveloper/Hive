@@ -2,7 +2,7 @@ import { useState } from 'react'
 import './menu.css'
 import type { List, Menu, MenuMeal, MealSlot } from '../../types'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
-import { menuSummary, weekdayOf } from './menus'
+import { weekdayOf } from './menus'
 import type { MenuFields } from './useMenus'
 import TodayCard from './TodayCard'
 import MenuDetail from './MenuDetail'
@@ -89,8 +89,8 @@ export default function Menus({ menus, meals, activeId, error, onClearError, onl
                 {menus.map(menu => (
                   <li key={menu.id}>
                     <button type="button" className={`menu-card${menu.id === activeId ? ' is-active' : ''}`} onClick={() => openMenu(menu.id)}>
-                      <span className="menu-card-name">{menu.name}{menu.id === activeId && <span className="menu-badge">Activo</span>}</span>
-                      <span className="menu-summary">{menuSummary(menu)}</span>
+                      <span className="menu-card-name">{menu.name}</span>
+                      {menu.id === activeId && <span className="menu-badge">Activo</span>}
                     </button>
                   </li>
                 ))}
