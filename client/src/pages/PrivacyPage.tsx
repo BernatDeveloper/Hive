@@ -4,7 +4,7 @@ import HiveLogo from '../shared/HiveLogo'
 
 // Fecha de la última revisión del texto: cámbiala cada vez que cambie lo que
 // la app recoge o cómo lo trata (y revisa que sigue siendo cierto — ver CLAUDE.md).
-const LAST_UPDATED = '22 de diciembre de 2026'
+const LAST_UPDATED = '29 de diciembre de 2026'
 
 // Correo de contacto para asuntos de privacidad. Por defecto el del
 // responsable del servicio; otra instalación puede cambiarlo al construir el
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <p className="legal-updated">Última actualización: {LAST_UPDATED}</p>
         <p className="legal-lead">
           Hive es una herramienta para organizarte con otras personas en una «sala»: un calendario,
-          listas, notas, marcadores y gastos compartidos. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
+          listas, notas, marcadores, gastos compartidos y un menú semanal. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
           y la contraseña de la sala. Aquí te explicamos, sin rodeos, qué datos se tratan y qué puedes hacer con ellos.
         </p>
 
@@ -50,7 +50,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Lo que escribes en la sala:</strong> eventos, listas, notas, marcadores (enlaces con su título,
-            descripción y etiquetas) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
+            descripción y etiquetas), el menú semanal (lo que se apunta para cada día) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
             entre las que se reparte, que pueden ser de gente que no usa la app; también los datos de los gastos que programas para que se repitan; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
           </li>
           <li>
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
         <h2>6. Cuánto tiempo se conservan</h2>
         <ul>
           <li>Mientras la sala exista. Las salas <strong>sin ninguna actividad durante 2 años</strong> se eliminan solas.</li>
-          <li>Los eventos que terminaron hace <strong>más de 3 años</strong> se eliminan solos.</li>
+          <li>Los eventos que terminaron y las comidas del menú de hace <strong>más de 3 años</strong> se eliminan solos.</li>
           <li>
             Se hacen copias de seguridad diarias y se guardan las últimas 14: lo que borres puede seguir en una copia
             hasta unas dos semanas.

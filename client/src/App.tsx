@@ -5,8 +5,9 @@ import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
 import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, holdWrites, switchRoom, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
-import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson } from './types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson, Meal, MealSlot } from './types'
 import type { ExpenseData } from './features/expenses/useExpenses'
+import type { MenuData } from './features/menu/useMeals'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
 import { parseInviteHash } from './features/invite/inviteLink'
@@ -26,6 +27,8 @@ interface AccessGranted {
   expenseAccounts?: ExpenseAccount[]
   expenseRecurrences?: ExpenseRecurrence[]
   expensePersonDelete?: boolean
+  meals?: Meal[]
+  mealSlots?: MealSlot[]
   session_token?: string
 }
 
@@ -38,6 +41,7 @@ export default function App() {
   const [initialNotes, setInitialNotes] = useState<Note[]>([])
   const [initialBookmarks, setInitialBookmarks] = useState<Bookmark[]>([])
   const [initialExpenses, setInitialExpenses] = useState<ExpenseData>({ expenses: [], people: [] })
+  const [initialMenu, setInitialMenu] = useState<MenuData>({ meals: [] })
   const [entryNotice, setEntryNotice] = useState<string | null>(null)
   // Enlace que llega desde "Compartir" del sistema (Web Share Target: el
   // manifest abre la app en `/?title=…&text=…&url=…`). Se lee UNA vez al
@@ -152,6 +156,7 @@ export default function App() {
         setInitialNotes(p.notes)
         setInitialBookmarks(p.bookmarks)
         setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences, personDelete: p.expensePersonDelete })
+        setInitialMenu({ meals: p.meals ?? [], slots: p.mealSlots })
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {
@@ -207,7 +212,7 @@ export default function App() {
             : 'Entra en tu sala para guardar el enlace que has compartido.')}
           noticeTone={entryNotice ? 'error' : 'info'}
           invitedRoom={invitedRoom}
-          onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData) => {
+          onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData, menuData) => {
             setEntryNotice(null)
             setInvitedRoom(null)
             if (eventTarget && eventTarget.room !== r.name) setEventTarget(null)
@@ -218,6 +223,7 @@ export default function App() {
             setInitialNotes(notes)
             setInitialBookmarks(bookmarks)
             setInitialExpenses(expenseData)
+            setInitialMenu(menuData)
           }}
         />
       ) : (
@@ -229,6 +235,7 @@ export default function App() {
           initialNotes={initialNotes}
           initialBookmarks={initialBookmarks}
           initialExpenses={initialExpenses}
+          initialMenu={initialMenu}
           sharedLink={sharedLink}
           onSharedHandled={handleSharedHandled}
           eventTarget={eventTarget?.room === room.name ? eventTarget : null}

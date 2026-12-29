@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import './module-grid.css'
 import InstallButton from '../../shared/InstallButton'
 
-type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses'
+type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses' | 'menu'
 
 interface Module {
   id: ModuleId
@@ -51,26 +51,36 @@ const IconWallet = () => (
   </svg>
 )
 
+const IconUtensils = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 2v7a3 3 0 0 0 6 0V2"/>
+    <line x1="6" y1="2" x2="6" y2="22"/>
+    <path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>
+  </svg>
+)
+
 const MODULES: Module[] = [
   { id: 'calendar', icon: <IconCalendar />, title: 'Calendario', description: 'Eventos compartidos en tiempo real' },
   { id: 'lists', icon: <IconCheckSquare />, title: 'Listas', description: 'To-do, compra, planificación…' },
   { id: 'notes', icon: <IconFileText />, title: 'Notas', description: 'Bloc compartido de notas' },
   { id: 'bookmarks', icon: <IconBookmark />, title: 'Marcadores', description: 'Tutoriales, productos, artículos…' },
   { id: 'expenses', icon: <IconWallet />, title: 'Gastos', description: 'Control del dinero compartido' },
+  { id: 'menu', icon: <IconUtensils />, title: 'Menú', description: 'Qué se come cada día' },
 ]
 
 interface Props {
   onSelect: (id: ModuleId) => void
   notice?: ReactNode
+  hidden?: ModuleId[]
 }
 
-export default function ModuleGrid({ onSelect, notice }: Props) {
+export default function ModuleGrid({ onSelect, notice, hidden = [] }: Props) {
   return (
     <div className="dashboard-grid-wrapper">
       {notice}
       <p className="dashboard-grid-title">Módulos</p>
       <div className="dashboard-grid">
-        {MODULES.map(m => (
+        {MODULES.filter(m => !hidden.includes(m.id)).map(m => (
           <button
             key={m.id}
             className="module-card module-card--active"
