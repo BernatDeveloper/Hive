@@ -9,6 +9,13 @@ export interface MenuData {
   slots?: MealSlot[]
 }
 
+export interface CopyResult {
+  ok: boolean
+  copied?: number
+  sourceEmpty?: boolean
+  undoToken?: string
+}
+
 const sameCell = (a: { date: string; slot: MealSlot }, b: { date: string; slot: MealSlot }) => a.date === b.date && a.slot === b.slot
 
 export function useMeals(room: string, initial: MenuData) {
@@ -55,6 +62,15 @@ export function useMeals(room: string, initial: MenuData) {
         return [...others, { room, date, slot, text: trimmed, updated_at: new Date().toISOString(), last_editor_name: identity.name, last_editor_color: identity.color }]
       })
       emitWrite('set-meal', { room, date, slot, text: trimmed, editor_name: identity.name, editor_color: identity.color })
+    },
+    // Necesita conexión: no se encola, para no copiar más tarde sin que se vea.
+    copyWeek: (from: string, to: string): Promise<CopyResult> => {
+      if (!socket.connected) return Promise.resolve({ ok: false })
+      const identity = getIdentity(room)
+      return new Promise(resolve => {
+        socket.timeout(5000).emit('copy-meal-week', { room, from, to, editor_name: identity.name, editor_color: identity.color },
+          (err: unknown, res: CopyResult) => resolve(err ? { ok: false } : res))
+      })
     },
     setSlots: (next: MealSlot[]) => {
       setSlots(next)

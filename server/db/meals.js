@@ -41,3 +41,29 @@ export function setMeal(room, date, slot, text, editor) {
 export function deleteMeal(room, date, slot) {
   return db.prepare('DELETE FROM meal WHERE room = ? AND date = ? AND slot = ?').run(room, date, slot).changes > 0
 }
+
+const addDays = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+// Lo que se copiaría de la semana que empieza en `from` a la de `to`: solo los
+// huecos visibles de la sala que en el destino siguen vacíos.
+export function planMealCopy(room, from, to) {
+  const slots = getMealSlots(room)
+  const week = monday => db.prepare('SELECT date, slot, text FROM meal WHERE room = ? AND date BETWEEN ? AND ? ORDER BY date, slot')
+    .all(room, monday, addDays(monday, 6))
+    .filter(meal => slots.includes(meal.slot))
+  const source = week(from)
+  const taken = new Set(week(to).map(meal => `${meal.date} ${meal.slot}`))
+  const offset = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000
+  const rows = source
+    .map(meal => ({ ...meal, date: addDays(meal.date, offset) }))
+    .filter(meal => !taken.has(`${meal.date} ${meal.slot}`))
+  return { sourceCount: source.length, rows }
+}
+
+export const insertMeals = db.transaction((room, rows, editor) => rows.map(row => setMeal(room, row.date, row.slot, row.text, editor)))
+
+// Deshacer una copia: solo se borra lo que nadie ha tocado desde entonces.
+export function deleteMealIfUnchanged(room, date, slot, updatedAt) {
+  return db.prepare('DELETE FROM meal WHERE room = ? AND date = ? AND slot = ? AND updated_at = ?')
+    .run(room, date, slot, updatedAt).changes > 0
+}

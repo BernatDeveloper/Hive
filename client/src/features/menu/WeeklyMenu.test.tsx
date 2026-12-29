@@ -12,12 +12,15 @@ const lentils: Meal = { room: 'r', date: '2026-12-29', slot: 'lunch', text: 'Len
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 12)) })
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
 
-function mount(meals: Meal[] = []) {
+function mount(meals: Meal[] = [], online = true) {
   const onSetMeal = vi.fn()
+  const onCopyWeek = vi.fn().mockResolvedValue({ ok: true, copied: 2, undoToken: 't' })
+  const onCopied = vi.fn()
   const div = document.body.appendChild(document.createElement('div'))
   const root = createRoot(div)
   const render = (list: Meal[]) => act(() => root.render(
-    <WeeklyMenu meals={list} slots={['lunch', 'dinner']} error={null} onClearError={() => {}} onSetMeal={onSetMeal} onSetSlots={() => {}} />))
+    <WeeklyMenu meals={list} slots={['lunch', 'dinner']} error={null} onClearError={() => {}} onSetMeal={onSetMeal} onSetSlots={() => {}}
+      online={online} onCopyWeek={onCopyWeek} onCopied={onCopied} />))
   render(meals)
   // Celdas en orden: lunes comida, lunes cena, martes comida…
   const tuesdayLunch = () => act(() => div.querySelectorAll<HTMLButtonElement>('button.menu-cell')[2].click())
@@ -27,10 +30,33 @@ function mount(meals: Meal[] = []) {
     input().dispatchEvent(new Event('input', { bubbles: true }))
   })
   const click = (name: string) => act(() => [...div.querySelectorAll('button')].find(b => b.textContent === name || b.getAttribute('aria-label') === name)!.click())
-  return { div, root, render, onSetMeal, tuesdayLunch, input, type, click }
+  return { div, root, render, onSetMeal, onCopyWeek, onCopied, tuesdayLunch, input, type, click }
 }
 
 describe('WeeklyMenu', () => {
+  it('copies the previous week into the shown one and offers undo', async () => {
+    const m = mount()
+    m.click('Semana siguiente')
+    await act(async () => m.click('Copiar semana anterior'))
+    expect(m.onCopyWeek.mock.calls).toEqual([['2026-12-28', '2027-01-04']])
+    expect(m.onCopied.mock.calls).toEqual([[2, 't']])
+  })
+
+  it('says why nothing was copied', async () => {
+    const m = mount()
+    m.onCopyWeek.mockResolvedValue({ ok: true, copied: 0, sourceEmpty: true })
+    await act(async () => m.click('Copiar semana anterior'))
+    expect(m.div.textContent).toContain('La semana anterior está vacía')
+    m.click('Semana siguiente')
+    expect(m.div.textContent).not.toContain('La semana anterior está vacía')
+  })
+
+  it('cannot copy without connection', () => {
+    const m = mount([], false)
+    const button = [...m.div.querySelectorAll('button')].find(b => b.textContent === 'Copiar semana anterior')!
+    expect(button.disabled).toBe(true)
+  })
+
   it('saves what was typed when the week changes, once', () => {
     const m = mount()
     m.tuesdayLunch()
