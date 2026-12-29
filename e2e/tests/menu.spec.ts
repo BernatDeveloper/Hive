@@ -26,4 +26,8 @@ test('lo apuntado en el menú llega a otro dispositivo, también al cambiar de s
   await expect(ana.getByRole('button', { name: 'Cena Tortilla' })).toBeVisible()
   await ana.getByRole('button', { name: 'Deshacer' }).click()
   await expect(ana.getByRole('button', { name: 'Cena Tortilla' })).toHaveCount(0)
+
+  // Sin listas se indica que hay que crear una.
+  await ana.getByRole('button', { name: 'Lista de la compra' }).click()
+  await expect(ana.getByText('Crea primero una lista')).toBeVisible()
 })

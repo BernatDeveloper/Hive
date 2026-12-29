@@ -96,6 +96,22 @@
 
 .menu-day-title::first-letter { text-transform: uppercase; }
 
+.menu-shopping-dishes {
+  list-style: none;
+  max-height: 30vh;
+  overflow-y: auto;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.menu-shopping-dishes strong::first-letter { text-transform: uppercase; }
+.menu-shopping-dishes strong { display: inline-block; }
+
+.menu-shopping-empty { font-size: 0.85rem; color: var(--muted); }
+
+#menu-ingredients { width: 100%; font-size: 16px; }
+
 .menu-cell {
   display: flex;
   flex-direction: column;

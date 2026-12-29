@@ -12,15 +12,22 @@ const lentils: Meal = { room: 'r', date: '2026-12-29', slot: 'lunch', text: 'Len
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 12)) })
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
 
+const lists = [
+  { id: 'l1', room: 'r', title: 'Tareas', position: 0, created_at: '', last_editor_name: null, last_editor_color: null, edited_at: null },
+  { id: 'l2', room: 'r', title: 'La compra', position: 0, created_at: '', last_editor_name: null, last_editor_color: null, edited_at: null },
+]
+
 function mount(meals: Meal[] = [], online = true) {
   const onSetMeal = vi.fn()
   const onCopyWeek = vi.fn().mockResolvedValue({ ok: true, copied: 2, undoToken: 't' })
   const onCopied = vi.fn()
+  const onAddItem = vi.fn().mockResolvedValue(true)
   const div = document.body.appendChild(document.createElement('div'))
   const root = createRoot(div)
   const render = (list: Meal[]) => act(() => root.render(
     <WeeklyMenu meals={list} slots={['lunch', 'dinner']} error={null} onClearError={() => {}} onSetMeal={onSetMeal} onSetSlots={() => {}}
-      online={online} onCopyWeek={onCopyWeek} onCopied={onCopied} />))
+      online={online} onCopyWeek={onCopyWeek} onCopied={onCopied}
+      lists={lists} onAddItem={onAddItem} />))
   render(meals)
   // Celdas en orden: lunes comida, lunes cena, martes comida…
   const tuesdayLunch = () => act(() => div.querySelectorAll<HTMLButtonElement>('button.menu-cell')[2].click())
@@ -29,11 +36,37 @@ function mount(meals: Meal[] = [], online = true) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value)
     input().dispatchEvent(new Event('input', { bubbles: true }))
   })
+  const textarea = () => div.querySelector<HTMLTextAreaElement>('#menu-ingredients')!
+  const writeIngredients = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea(), value)
+    textarea().dispatchEvent(new Event('input', { bubbles: true }))
+  })
   const click = (name: string) => act(() => [...div.querySelectorAll('button')].find(b => b.textContent === name || b.getAttribute('aria-label') === name)!.click())
-  return { div, root, render, onSetMeal, onCopyWeek, onCopied, tuesdayLunch, input, type, click }
+  return { div, root, render, onSetMeal, onCopyWeek, onCopied, onAddItem, writeIngredients, tuesdayLunch, input, type, click }
 }
 
 describe('WeeklyMenu', () => {
+  it('sends one item per non-empty line, in order, to the shopping list', async () => {
+    const m = mount([lentils])
+    m.click('Lista de la compra')
+    expect(m.div.textContent).toContain('Lentejas')
+    m.writeIngredients('Lentejas\n\n  Chorizo  \n')
+    await act(async () => m.click('Añadir'))
+    expect(m.onAddItem.mock.calls).toEqual([['l2', 'Lentejas'], ['l2', 'Chorizo']])
+    expect(m.div.querySelector('[role="dialog"]')).toBeNull()
+    expect(m.div.textContent).toContain('2 ingredientes añadidos a «La compra»')
+  })
+
+  it('keeps the lines that could not be added', async () => {
+    const m = mount()
+    m.onAddItem.mockImplementation((_list: string, text: string) => Promise.resolve(text !== 'Sal'))
+    m.click('Lista de la compra')
+    m.writeIngredients('Arroz\nSal')
+    await act(async () => m.click('Añadir'))
+    expect(m.div.querySelector<HTMLTextAreaElement>('#menu-ingredients')!.value).toBe('Sal')
+    expect(m.div.textContent).toContain('No se han podido añadir 1 de 2')
+  })
+
   it('copies the previous week into the shown one and offers undo', async () => {
     const m = mount()
     m.click('Semana siguiente')

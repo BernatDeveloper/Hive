@@ -190,3 +190,22 @@ test('una copia que no cabe en la cuota no copia nada', async () => {
     LIMITS.maxPerRoom.meal = max
   }
 })
+
+// El envío del menú a una lista necesita saber si cada ítem se guardó.
+test('create-list-item confirma lo guardado y lo rechazado, en orden', async () => {
+  const { s, name } = await setup('10.90.0.17')
+  const list = await send(s, 'create-list', { room: name, title: 'Compra' }, 'list-created')
+  const add = (text, listId = list.id) => s.timeout(2000).emitWithAck('create-list-item', { room: name, listId, text })
+  const lines = Array.from({ length: 30 }, (_, i) => `ingrediente ${i}`)
+  assert.deepEqual(await Promise.all(lines.map(line => add(line))), lines.map(() => ({ ok: true })))
+  const stored = db.prepare('SELECT text FROM list_item WHERE list_id = ? ORDER BY position').all(list.id)
+  assert.deepEqual(stored.map(i => i.text), lines)
+  assert.deepEqual(await add('x', 'no-existe'), { ok: false })
+  const max = LIMITS.maxPerRoom.list_item
+  LIMITS.maxPerRoom.list_item = 30
+  try {
+    assert.deepEqual(await add('no cabe'), { ok: false })
+  } finally {
+    LIMITS.maxPerRoom.list_item = max
+  }
+})
