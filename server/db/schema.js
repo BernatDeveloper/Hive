@@ -10,7 +10,8 @@ export function createSchema() {
       name TEXT PRIMARY KEY,
       password_hash TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now')),
-      timezone TEXT NOT NULL DEFAULT 'Europe/Madrid'
+      timezone TEXT NOT NULL DEFAULT 'Europe/Madrid',
+      meal_slots TEXT
     )
   `)
 
@@ -239,6 +240,21 @@ export function createSchema() {
       person_id   TEXT NOT NULL REFERENCES expense_person(id),
       share_cents INTEGER NOT NULL CHECK (share_cents > 0),
       PRIMARY KEY (expense_id, person_id)
+    )
+  `)
+
+  // Menú semanal (db/meals.js): un texto por sala, día y hueco. La clave
+  // primaria sirve de índice por sala.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS meal (
+      room              TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      date              TEXT NOT NULL,
+      slot              TEXT NOT NULL,
+      text              TEXT NOT NULL,
+      updated_at        TEXT NOT NULL,
+      last_editor_name  TEXT,
+      last_editor_color TEXT,
+      PRIMARY KEY (room, date, slot)
     )
   `)
 

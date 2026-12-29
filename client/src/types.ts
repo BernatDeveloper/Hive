@@ -179,3 +179,16 @@ export interface Note {
   last_editor_name: string | null
   last_editor_color: string | null
 }
+
+// Menú semanal: un texto por sala, día y hueco.
+export type MealSlot = 'breakfast' | 'snack_am' | 'lunch' | 'snack_pm' | 'dinner'
+
+export interface Meal {
+  room: string
+  date: string   // YYYY-MM-DD
+  slot: MealSlot
+  text: string
+  updated_at: string
+  last_editor_name: string | null
+  last_editor_color: string | null
+}

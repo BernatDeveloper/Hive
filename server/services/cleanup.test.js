@@ -103,3 +103,28 @@ test('cleanOldEvents no toca eventos recientes de ninguna sala', () => {
 
   assert.ok(db.prepare('SELECT 1 FROM event WHERE id = ?').get(id))
 })
+
+function insertMeal(room, date, updatedAt) {
+  db.prepare("INSERT INTO meal (room, date, slot, text, updated_at) VALUES (?, ?, 'lunch', 'M', ?)").run(room, date, updatedAt)
+}
+
+test('cleanInactiveRooms: un menú reciente protege una sala antigua', () => {
+  const room = 'inact-' + randomUUID()
+  insertRoom(room, isoYearsAgo(5))
+  insertMeal(room, '2020-01-01', new Date().toISOString())
+
+  cleanInactiveRooms()
+
+  assert.ok(roomExists(room))
+})
+
+test('cleanOldEvents: borra también las comidas de hace más de 3 años', () => {
+  const room = 'old-meals-' + randomUUID()
+  insertRoom(room, isoYearsAgo(5))
+  insertMeal(room, isoYearsAgo(4).slice(0, 10), isoYearsAgo(4))
+  insertMeal(room, isoYearsAgo(1).slice(0, 10), isoYearsAgo(1))
+
+  cleanOldEvents()
+
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM meal WHERE room = ?').get(room).n, 1)
+})

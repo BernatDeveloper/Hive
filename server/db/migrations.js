@@ -86,6 +86,7 @@ function addPositions(table, group, order) {
 
 export function runMigrations() {
   allowPushInSeveralRooms()
+  addColumnIfMissing('room', 'meal_slots', 'TEXT') // null = huecos por defecto
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   // Marcadores: quién y cuándo editó por última vez el contenido (título,
   // descripción, etiquetas). Distinto de updated_at, que también se mueve con

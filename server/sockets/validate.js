@@ -20,6 +20,7 @@ export const MAX = {
   isoDate: 40,
   listTitle: 200,
   listItemText: 1000,
+  mealText: 200,
   noteTitle: 200,
   noteBody: 100_000,
   expensePersonName: 40,
