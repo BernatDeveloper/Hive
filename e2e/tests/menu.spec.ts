@@ -26,18 +26,20 @@ test('crear un menú, usarlo y verlo en otro dispositivo', async ({ device, room
   await bea.getByRole('button', { name: '← Menús' }).click()
   await expect(bea.getByRole('region', { name: 'Qué toca hoy' })).toContainText('Lentejas')
 
-  await ana.getByRole('button', { name: 'Duplicar' }).click()
+  await ana.getByRole('button', { name: 'Acciones del menú' }).click()
+  await ana.getByRole('menuitem', { name: 'Duplicar' }).click()
   await expect(ana.getByRole('heading', { name: 'Normal (copia)' })).toBeVisible()
   await ana.getByRole('button', { name: 'Usar este menú' }).click()
   await expect(bea.getByRole('button', { name: /^Normal \(copia\).*Activo/ })).toBeVisible()
 
-  await ana.getByRole('button', { name: 'Eliminar' }).click()
+  await ana.getByRole('button', { name: 'Acciones del menú' }).click()
+  await ana.getByRole('menuitem', { name: 'Eliminar' }).click()
   await expect(bea.getByRole('button', { name: /^Normal \(copia\)/ })).toHaveCount(0)
   await ana.getByRole('button', { name: 'Deshacer' }).click()
   await expect(bea.getByRole('button', { name: /^Normal \(copia\).*Activo/ })).toBeVisible()
 
   // Sin listas se indica que hay que crear una.
-  await ana.getByRole('button', { name: /^Normal Comida/ }).click()
+  await ana.getByRole('button', { name: 'Normal', exact: true }).click()
   await ana.getByRole('button', { name: 'Lista de la compra' }).click()
   await expect(ana.getByText('Crea primero una lista')).toBeVisible()
 })

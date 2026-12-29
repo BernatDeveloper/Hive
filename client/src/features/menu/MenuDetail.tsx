@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { List, Menu, MenuMeal, MealSlot } from '../../types'
 import { DAY_LETTERS, DAY_NAMES, SLOT_LABELS, dishOf, menuSummary, weekdayOf } from './menus'
 import MealCell from './MealCell'
+import MenuActions from './MenuActions'
 import ShoppingDialog from './ShoppingDialog'
 
 interface Props {
@@ -34,7 +35,10 @@ export default function MenuDetail({ menu, meals, active, online, lists, onAddIt
     <div className="menu-detail">
       <button type="button" className="btn-ghost menu-back" onClick={onBack}>← Menús</button>
       <div>
-        <h2 className="menu-title">{menu.name}</h2>
+        <div className="menu-heading">
+          <h2 className="menu-title">{menu.name}</h2>
+          <MenuActions online={online} onEdit={onEdit} onDuplicate={onDuplicate} onDelete={onDelete} />
+        </div>
         <p className="menu-summary">{menuSummary(menu)}{active && <span className="menu-badge">Activo</span>}</p>
       </div>
       {!active && <button type="button" className="btn-primary menu-main-action" onClick={onActivate}>Usar este menú</button>}
@@ -64,12 +68,6 @@ export default function MenuDetail({ menu, meals, active, online, lists, onAddIt
 
       <button type="button" className="btn-secondary menu-main-action" onClick={() => { setNotice(''); setShopping(true) }}>Lista de la compra</button>
       <p className="menu-summary" role="status">{notice}</p>
-
-      <div className="menu-actions">
-        <button type="button" className="btn-ghost" onClick={onEdit}>Editar</button>
-        <button type="button" className="btn-ghost" onClick={onDuplicate} disabled={!online}>Duplicar</button>
-        <button type="button" className="btn-ghost menu-delete" onClick={onDelete}>Eliminar</button>
-      </div>
 
       {shopping && (
         <ShoppingDialog

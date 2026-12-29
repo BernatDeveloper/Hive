@@ -71,6 +71,19 @@ describe('Menus', () => {
     expect(m.onActivate).toHaveBeenCalledWith('b')
   })
 
+  it('edits, duplicates and deletes from the actions menu', () => {
+    const m = mount()
+    const action = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(b => b.textContent!.trim() === name)!.click())
+    m.clickCard('Verano')
+    m.click('Acciones del menú')
+    action('Duplicar')
+    expect(m.onDuplicate).toHaveBeenCalledWith('b')
+    m.click('Acciones del menú')
+    action('Eliminar')
+    expect(m.onDelete).toHaveBeenCalledWith('b')
+    expect(document.querySelector('[role="menu"]')).toBeNull()
+  })
+
   it('goes back to the list if the open menu disappears', () => {
     const m = mount()
     m.clickCard('Verano')
