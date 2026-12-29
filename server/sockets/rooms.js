@@ -1,6 +1,6 @@
 import {
   BAD_CREDENTIALS, createRoom, verifyRoomAccess, hasPasswordHash, replacePasswordHash, getRoom, createSession, useSession, deleteSession, deletePushSubscription, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
-  getEvents, getLists, getListItems, getNotes, getBookmarks, getExpenses, getExpensePeople, getExpenseAccounts, getRecurrences, getMeals, getMealSlots,
+  getEvents, getLists, getListItems, getNotes, getBookmarks, getExpenses, getExpensePeople, getExpenseAccounts, getRecurrences,
   getMenus, getMenuMeals, getActiveMenuId,
 } from '../db/index.js'
 import { hashPassword } from '../auth/password.js'
@@ -140,8 +140,6 @@ export function registerRoomHandlers(io, socket) {
       expenseAccounts: getExpenseAccounts(name),
       expenseRecurrences: getRecurrences(name),
       expensePersonDelete: true,
-      meals: getMeals(name),
-      mealSlots: getMealSlots(name),
       menus: getMenus(name),
       menuMeals: getMenuMeals(name),
       activeMenuId: getActiveMenuId(name),

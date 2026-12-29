@@ -1,6 +1,6 @@
 import {
   restoreEvents, restoreList, restoreListItem, restoreNote, restoreBookmark, restoreBookmarkTags, setListAttribution,
-  restoreExpense, restoreExpenseAccount, restoreRecurrence, deleteMealIfUnchanged, restoreMenu,
+  restoreExpense, restoreExpenseAccount, restoreRecurrence, restoreMenu,
 } from '../db/index.js'
 import { pop } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -60,10 +60,6 @@ export function registerUndoHandlers(io, socket) {
       const { menu, meals, reactivated } = restoreMenu(entry.deleted)
       broadcast(io, room, 'menu-created', { menu, meals })
       if (reactivated) broadcast(io, room, 'active-menu-updated', { activeMenuId: menu.id })
-    } else if (entry.kind === 'meal-copy') {
-      for (const { date, slot, updated_at } of entry.meals) {
-        if (deleteMealIfUnchanged(room, date, slot, updated_at)) broadcast(io, room, 'meal-deleted', { date, slot })
-      }
     }
 
     ack?.({ ok: true })

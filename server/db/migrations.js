@@ -84,9 +84,18 @@ function addPositions(table, group, order) {
   `)
 }
 
+// El menú por fechas se sustituyó por los menús semanales y sus datos se
+// descartan.
+function dropDatedMenu() {
+  db.exec('DROP TABLE IF EXISTS meal')
+  if (db.prepare('PRAGMA table_info(room)').all().some(c => c.name === 'meal_slots')) {
+    db.exec('ALTER TABLE room DROP COLUMN meal_slots')
+  }
+}
+
 export function runMigrations() {
   allowPushInSeveralRooms()
-  addColumnIfMissing('room', 'meal_slots', 'TEXT') // null = huecos por defecto
+  dropDatedMenu()
   addColumnIfMissing('room', 'active_menu_id', 'TEXT') // null = ningún menú activo
   addColumnIfMissing('note', 'pinned', 'INTEGER NOT NULL DEFAULT 0')
   // Marcadores: quién y cuándo editó por última vez el contenido (título,

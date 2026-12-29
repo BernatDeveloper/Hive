@@ -50,7 +50,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Lo que escribes en la sala:</strong> eventos, listas, notas, marcadores (enlaces con su título,
-            descripción y etiquetas), el menú semanal (lo que se apunta para cada día) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
+            descripción y etiquetas), los menús semanales (su nombre y los platos de cada día) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
             entre las que se reparte, que pueden ser de gente que no usa la app; también los datos de los gastos que programas para que se repitan; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
           </li>
           <li>
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
         <h2>6. Cuánto tiempo se conservan</h2>
         <ul>
           <li>Mientras la sala exista. Las salas <strong>sin ninguna actividad durante 2 años</strong> se eliminan solas.</li>
-          <li>Los eventos que terminaron y las comidas del menú de hace <strong>más de 3 años</strong> se eliminan solos.</li>
+          <li>Los eventos que terminaron hace <strong>más de 3 años</strong> se eliminan solos.</li>
           <li>
             Se hacen copias de seguridad diarias y se guardan las últimas 14: lo que borres puede seguir en una copia
             hasta unas dos semanas.
