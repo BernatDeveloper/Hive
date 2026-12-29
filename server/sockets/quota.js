@@ -12,7 +12,6 @@ const NAMES = {
   expense_person: 'personas en gastos',
   expense_account: 'cuentas de gastos',
   expense_recurrence: 'gastos que se repiten',
-  meal: 'huecos de menú apuntados',
   menu: 'menús',
 }
 

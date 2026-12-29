@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { db } from './connection.js'
 import { sanitizeEditorName, sanitizeEditorColor } from './editor.js'
-import { MEAL_SLOTS } from './meals.js'
 
 // Menús semanales sin fecha. `slots` son las comidas y `days` los días que
 // muestra cada uno (0 = lunes). Desactivarlos no borra sus platos.
 
 const toMenu = row => ({ ...row, slots: JSON.parse(row.slots), days: JSON.parse(row.days) })
+// Huecos posibles, en el orden del día.
+export const MEAL_SLOTS = ['breakfast', 'snack_am', 'lunch', 'snack_pm', 'dinner']
 const orderSlots = slots => MEAL_SLOTS.filter(slot => slots.includes(slot))
 const orderDays = days => [...new Set(days)].sort((a, b) => a - b)
 

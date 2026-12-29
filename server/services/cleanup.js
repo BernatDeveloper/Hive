@@ -22,7 +22,6 @@ export function cleanInactiveRooms() {
       AND COALESCE((SELECT MAX(updated_at) FROM bookmark  WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense   WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense_recurrence WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
-      AND COALESCE((SELECT MAX(updated_at) FROM meal      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM menu      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(mm.updated_at) FROM menu_meal mm JOIN menu m ON m.id = mm.menu_id WHERE m.room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND r.created_at                                                               < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
@@ -45,8 +44,7 @@ export function cleanInactiveRooms() {
   logger.info(`Cleanup: ${inactiveRooms.length} inactive rooms deleted`)
 }
 
-// Borra instancias de evento cuyo `end` quedó hace más de 3 años, y las comidas
-// del menú de antes de esa fecha.
+// Borra instancias de evento cuyo `end` quedó hace más de 3 años.
 //
 // CRÍTICO: DELETE directo por fecha sobre filas individuales. NUNCA agrupar
 // por `recurrence_id` ni llamar a deleteSeries/deleteSeriesFuture — cada
@@ -63,7 +61,6 @@ export function cleanOldEvents() {
     .toISOString().slice(0, 10) // "YYYY-MM-DD"
   const info = db.prepare('DELETE FROM event WHERE end < ?').run(threshold)
   if (info.changes > 0) logger.info(`Cleanup: ${info.changes} eventos antiguos borrados`)
-  db.prepare('DELETE FROM meal WHERE date < ?').run(threshold)
 }
 
 export function startCleanupScheduler() {

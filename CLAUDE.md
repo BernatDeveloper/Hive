@@ -53,7 +53,7 @@ node node_modules/.pnpm/prebuild-install@*/node_modules/prebuild-install/bin.js 
 - Acceso por sala: nombre custom + contraseña obligatoria. Salas **nuevas**: mínimo 8 chars, validado en cliente (`CreateRoomForm` + indicador de fortaleza) y en servidor (`MIN_PASSWORD` en `sockets/validate.js`). `join-room` no re-valida longitud (salas antiguas con contraseñas cortas siguen funcionando)
 - Toda la sincronización es por Socket.io (no REST para datos de app; solo existe `GET /health`)
 - SQLite guarda los datos en `server/hive.db`
-- Limpieza automática (`server/services/cleanup.js`, `startCleanupScheduler`, al arrancar y cada 24h): salas sin **ninguna** actividad (evento/ítem/nota/marcador/gasto/menú) en más de **2 años** se eliminan; eventos cuyo `end` quedó hace más de **3 años** se borran fila a fila (nunca por `recurrence_id`, para no arrastrar instancias futuras de una serie con historial viejo); las comidas del menú de hace más de 3 años también
+- Limpieza automática (`server/services/cleanup.js`, `startCleanupScheduler`, al arrancar y cada 24h): salas sin **ninguna** actividad (evento/ítem/nota/marcador/gasto/menú) en más de **2 años** se eliminan; eventos cuyo `end` quedó hace más de **3 años** se borran fila a fila (nunca por `recurrence_id`, para no arrastrar instancias futuras de una serie con historial viejo)
 - Backup automático (`server/services/backup.js`, `startBackupScheduler`, al arrancar y cada 24h): `VACUUM INTO` a `backups/hive-YYYY-MM-DD.db` (ruta configurable con `BACKUP_DIR`), conserva las últimas 14 copias
 - Apagado ordenado: `SIGTERM`/`SIGINT` cierran `io` (que cierra el HTTP server), hacen `wal_checkpoint(TRUNCATE)` y `db.close()` (`closeDb()` en `db/index.js`) antes de salir, con un timeout de guardia de 5s. Una `uncaughtException` se registra, cierra la base de datos y sale con código 1 (`lib/crash.js`) para que la plataforma reinicie; los temporizadores deben capturar sus errores
 - CORS de Socket.io (`server/config/cors.js`): fuera de producción acepta cualquier puerto de `localhost`/`127.0.0.1` **y de las IPs de red local** (192.168/16, 10/8, 172.16/12 — `isLocalDevHost`: así se prueba desde el móvil por `http://<ip-del-pc>:5173`); con `NODE_ENV=production` **solo** los orígenes de `CLIENT_ORIGIN`. `CLIENT_ORIGIN` admite varios separados por comas y se normaliza con `URL.origin` (una barra final o una ruta se ignoran; solo http/https). **Ya no se acepta cualquier `*.vercel.app`**: cualquiera puede publicar una página ahí que abriría conexiones a este servidor desde el navegador de un visitante; los dominios de Vercel (producción o previews) se listan explícitamente en `CLIENT_ORIGIN`. Si falta en producción, el servidor avisa en el log al arrancar. **CORS no protege las conexiones WebSocket** (el navegador no lo aplica a `ws://`): por eso `allowRequest` (`http/io.js`) comprueba también la cabecera `Origin` antes de crear la sesión y rechaza los orígenes no permitidos (sin cabecera `Origin` = cliente que no es un navegador: pasa, como con CORS). Un origen no permitido en HTTP simplemente no recibe cabeceras CORS (`corsOrigin` devuelve `false`, no un `Error`, que acababa en un 500 con traza en el log) Comprobador testeable: `createOriginChecker` / `parseOrigins` (`config/cors.test.js`)
@@ -202,15 +202,9 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - Los gastos cuentan como actividad en la limpieza de salas; los generados sin tocar, no (llevan como `updated_at` el de su repetición, que solo cambia con ediciones de una persona). Interfaz en `features/expenses/` (`RecurrenceList`; `ExpenseModal` edita también la repetición)
 
 ### Menús semanales: `menu`, `menu_meal`
-Sustituyen al menú por fechas (ver abajo).
 - `menu` (`id`, `room`, `name` ≤60, `slots` y `days` en JSON, `0` = lunes): semana sin fechas. Desactivar un día o una comida no borra sus platos. Máx. 30 por sala
 - `menu_meal`: PK `(menu_id, weekday, slot)`, texto ≤200; gana la última escritura
 - `room.active_menu_id`: el menú que se está siguiendo, o null
-
-### Menú semanal por fechas: `meal`
-- `(room, date, slot)` es la clave primaria: un texto (≤200) por día y hueco, con `updated_at` y atribución. `date` es `YYYY-MM-DD`; `slot` es `breakfast` | `snack_am` | `lunch` | `snack_pm` | `dinner`. Gana la última escritura
-- `room.meal_slots` (JSON, null = `['lunch','dinner']`): huecos que muestra la sala, en el orden del día. Desactivar uno no borra sus comidas
-- Ya sin interfaz: el servidor conserva tabla, eventos y payload hasta la limpieza del rediseño
 
 ## Eventos Socket.io
 
@@ -224,9 +218,6 @@ Sustituyen al menú por fechas (ver abajo).
 | `delete-menu` | `{ room, id }` | `menu-deleted` `{ id }` (y `active-menu-updated` si era el activo) + ack `{ undoToken, label }`. Deshacer lo reactiva solo si no se ha elegido otro |
 | `set-active-menu` | `{ room, id }` (`null` = ninguno) | `active-menu-updated` `{ activeMenuId }` |
 | `set-menu-meal` | `{ room, menuId, weekday, slot, text, editor_name?, editor_color? }` | `menu-meal-updated`; `text` vacío borra: `menu-meal-deleted` `{ menu_id, weekday, slot }` |
-| `set-meal` | `{ room, date, slot, text, editor_name?, editor_color? }` | `meal-updated` (la comida completa, room broadcast). `text` vacío borra: `meal-deleted` `{ date, slot }`. Fecha, hueco o texto no válidos se descartan. Cuota agotada → `meal-error` |
-| `copy-meal-week` | `{ room, from, to, editor_name?, editor_color? }` (lunes de cada semana) | Rellena en `to` los huecos visibles y vacíos con los de `from`; un `meal-updated` por comida. **ack** `{ ok, copied, undoToken? }` (`sourceEmpty` si `copied` es 0). Si no cabe en la cuota no copia nada. Deshacer (`undo-delete`) quita solo las que siguen como se copiaron |
-| `update-meal-slots` | `{ room, slots }` | `meal-slots-updated` `{ slots }` (room broadcast). Lista no vacía de huecos conocidos; se guarda sin repetidos y ordenada |
 | `change-room-password` | `{ name, currentPassword, newPassword, device_id?, pushEndpoint? }` | **ack** `{ ok: true, session_token }` o `{ ok: false, error }` (mensaje en español). Exige haber entrado en la sala **y** la contraseña actual; nueva de ≥8 y distinta; cuenta en el límite de intentos de acceso. Borra todas las sesiones de la sala (quien la cambia recibe un token nuevo) y sus suscripciones push salvo la de `pushEndpoint` (la del dispositivo que hace el cambio) y expulsa a los demás sockets (`access-revoked` `{ name }`, sin difusiones ni escritura). Un `join-room` que verificaba la contraseña antigua mientras tanto se rechaza. Cliente: `ChangePasswordDialog` (Ajustes → "Cambiar contraseña"). Con `access-revoked`, `useRoomLost` retiene las escrituras 2 s y, si otra pestaña guardó un token nuevo, vuelve a entrar; si no, vacía la cola offline, olvida la sala y sale con el aviso |
 | `leave-room` | `{ name, token?, pushEndpoint? }` | ack sin datos. Borra los avisos de esa sala para `pushEndpoint` (si está dentro o el token vale). Borra la sesión de ese `token` (aunque el socket no haya entrado: quien salió sin conexión lo envía al volver). Saca el socket de la sala (sin difusiones ni permiso de escritura) y difunde `presence` al resto. Lo emite "Salir de la sala" |
 | `update-room-style` | `{ name, styles }` | `style-updated` (room broadcast). Cada color es `#rrggbb` o null/ausente; si alguno no lo es, se descarta el mensaje entero. Al leer, un valor antiguo no válido sale como null |
@@ -298,8 +289,6 @@ socket (`sockets/presence.js`).
   expenseAccounts: ExpenseAccount[]   // { id, room, name, closed, person_ids, created_at }
   expenseRecurrences: ExpenseRecurrence[]
   expensePersonDelete: true
-  meals: Meal[]
-  mealSlots: MealSlot[]
   menus: Menu[]
   menuMeals: MenuMeal[]
   activeMenuId: string | null
@@ -714,7 +703,6 @@ db/
   imports.js          eventos importados de .ics: pendingImports / insertImported / deleteImport sobre `event_import`
   quotas.js           countInRoom / hasRoomFor (lista cerrada de tablas), countRooms, countItemsInList
   index.js            initDb() = createSchema + runMigrations; closeDb() = wal_checkpoint(TRUNCATE) + db.close(); barrel de las queries
-  meals.js            queries del menú por fechas (`meal` y `room.meal_slots`)
   menus.js            queries de los menús semanales (`menu`, `menu_meal`, `room.active_menu_id`)
   rooms.js / sessions.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/getRoom/replacePasswordHash/updateRoomTimezone; sessions.js: createSession/useSession/deleteSession; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
 auth/

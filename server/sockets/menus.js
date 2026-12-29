@@ -66,7 +66,7 @@ export function registerMenuHandlers(io, socket) {
   safeAuthedOn(socket, 'set-menu-meal', 'menu-error', { message: 'No se pudo guardar el plato' }, ({ room, menuId, weekday, slot, text, editor_name, editor_color }) => {
     if (!owns(menuId, room) || !isWeekday(weekday) || !MEAL_SLOTS.includes(slot) || typeof text !== 'string') return
     const safeText = text.trim()
-    if (safeText.length > MAX.mealText) return
+    if (safeText.length > MAX.dishText) return
     if (!safeText) {
       if (deleteMenuMeal(menuId, weekday, slot)) broadcast(io, room, 'menu-meal-deleted', { menu_id: menuId, weekday, slot })
       return

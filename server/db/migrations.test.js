@@ -177,11 +177,14 @@ test('añade la fecha límite a ítems anteriores, vacía', () => {
   assert.equal(db.prepare('SELECT due_date FROM list_item').get().due_date, null)
 })
 
-test('añade los huecos de menú a una sala anterior, sin valor (los de por defecto)', () => {
+test('quita la tabla y los huecos del menú por fechas, sin tocar la sala', () => {
   db.exec('DROP TABLE IF EXISTS room')
-  db.exec('CREATE TABLE room (name TEXT PRIMARY KEY, password_hash TEXT)')
-  db.exec("INSERT INTO room VALUES ('vieja', 'x')")
+  db.exec('CREATE TABLE room (name TEXT PRIMARY KEY, password_hash TEXT, meal_slots TEXT)')
+  db.exec("INSERT INTO room VALUES ('vieja', 'x', '[\"lunch\"]')")
+  db.exec('CREATE TABLE IF NOT EXISTS meal (room TEXT, date TEXT)')
   runMigrations()
   runMigrations()
-  assert.equal(db.prepare("SELECT meal_slots FROM room WHERE name = 'vieja'").get().meal_slots, null)
+  assert.equal(db.prepare("SELECT password_hash FROM room WHERE name = 'vieja'").get().password_hash, 'x')
+  assert.equal(db.prepare('PRAGMA table_info(room)').all().some(c => c.name === 'meal_slots'), false)
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'meal'").get(), undefined)
 })
