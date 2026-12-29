@@ -27,6 +27,9 @@ import { useBookmarks } from '../bookmarks/useBookmarks'
 import Expenses from '../expenses/Expenses'
 import { useExpenses } from '../expenses/useExpenses'
 import type { ExpenseData } from '../expenses/useExpenses'
+import WeeklyMenu from '../menu/WeeklyMenu'
+import { useMeals } from '../menu/useMeals'
+import type { MenuData } from '../menu/useMeals'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import UndoToast from './UndoToast'
@@ -41,6 +44,7 @@ interface Props {
   initialNotes: Note[]
   initialBookmarks: Bookmark[]
   initialExpenses: ExpenseData
+  initialMenu: MenuData
   // Enlace llegado desde "Compartir" del sistema: se ofrece guardarlo (con
   // confirmación) en cuanto se entra a la sala. `onSharedHandled` lo consume.
   sharedLink?: SharedLink | null
@@ -92,7 +96,7 @@ const IconInvite = () => (
   </svg>
 )
 
-export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, sharedLink, onSharedHandled, eventTarget, onEventTargetHandled, onLeave, onUpdateRoom }: Props) {
+export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, initialMenu, sharedLink, onSharedHandled, eventTarget, onEventTargetHandled, onLeave, onUpdateRoom }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
@@ -118,6 +122,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const notes = useNotes(room.name, initialNotes)
   const bookmarks = useBookmarks(room.name, initialBookmarks)
   const expenses = useExpenses(room.name, initialExpenses)
+  const menu = useMeals(room.name, initialMenu)
   const undo = useUndo(room.name)
   useRoomLost(room.name, onLeave)
 
@@ -293,7 +298,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       <main className="dashboard-main">
         {/* Un fallo al pintar un módulo no se lleva el resto de la sala. */}
         <ErrorBoundary key={activeModule ?? 'grid'} onBack={activeModule === null ? undefined : () => setActiveModule(null)}>
-          {activeModule === null && <ModuleGrid onSelect={setActiveModule} notice={!showSettings && <PushPrompt room={room.name} />} />}
+          {activeModule === null && <ModuleGrid onSelect={setActiveModule} hidden={menu.slots ? [] : ['menu']} notice={!showSettings && <PushPrompt room={room.name} />} />}
           {activeModule === 'calendar' && (
             <Calendar
               lists={lists.lists}
@@ -356,6 +361,16 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onDeleteTag={(tag) => { bookmarks.deleteTag(tag).then(undo.offer) }}
               focusBookmarkId={bookmarksFocusId}
               onFocusHandled={() => setBookmarksFocusId(null)}
+            />
+          )}
+          {activeModule === 'menu' && menu.slots && (
+            <WeeklyMenu
+              meals={menu.meals}
+              slots={menu.slots}
+              error={menu.error}
+              onClearError={menu.clearError}
+              onSetMeal={menu.setMeal}
+              onSetSlots={menu.setSlots}
             />
           )}
           {activeModule === 'expenses' && (

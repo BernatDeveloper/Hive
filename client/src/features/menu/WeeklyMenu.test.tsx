@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import WeeklyMenu from './WeeklyMenu'
+import type { Meal } from '../../types'
+
+;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const lentils: Meal = { room: 'r', date: '2026-12-29', slot: 'lunch', text: 'Lentejas', updated_at: '', last_editor_name: null, last_editor_color: null }
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 12)) })
+afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
+
+function mount(meals: Meal[] = []) {
+  const onSetMeal = vi.fn()
+  const div = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(div)
+  const render = (list: Meal[]) => act(() => root.render(
+    <WeeklyMenu meals={list} slots={['lunch', 'dinner']} error={null} onClearError={() => {}} onSetMeal={onSetMeal} onSetSlots={() => {}} />))
+  render(meals)
+  // Celdas en orden: lunes comida, lunes cena, martes comida…
+  const tuesdayLunch = () => act(() => div.querySelectorAll<HTMLButtonElement>('button.menu-cell')[2].click())
+  const input = () => div.querySelector<HTMLInputElement>('.menu-cell-input')!
+  const type = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value)
+    input().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const click = (name: string) => act(() => [...div.querySelectorAll('button')].find(b => b.textContent === name || b.getAttribute('aria-label') === name)!.click())
+  return { div, root, render, onSetMeal, tuesdayLunch, input, type, click }
+}
+
+describe('WeeklyMenu', () => {
+  it('saves what was typed when the week changes, once', () => {
+    const m = mount()
+    m.tuesdayLunch()
+    m.type('Arroz')
+    m.click('Semana siguiente')
+    expect(m.onSetMeal.mock.calls).toEqual([['2026-12-29', 'lunch', 'Arroz']])
+  })
+
+  it('saves what was typed when the module is closed or the app is hidden, once', () => {
+    const m = mount()
+    m.tuesdayLunch()
+    m.type('Arroz')
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    act(() => m.root.unmount())
+    expect(m.onSetMeal).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not overwrite someone else when nothing was changed', () => {
+    const m = mount([lentils])
+    m.tuesdayLunch()
+    m.render([{ ...lentils, text: 'de otra persona' }])
+    act(() => m.input().blur())
+    expect(m.onSetMeal).not.toHaveBeenCalled()
+  })
+
+  it('discards with Escape', () => {
+    const m = mount([lentils])
+    m.tuesdayLunch()
+    m.type('otra cosa')
+    act(() => { m.input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    act(() => m.root.unmount())
+    expect(m.onSetMeal).not.toHaveBeenCalled()
+  })
+
+  it('offers dishes already used and saves the chosen one', () => {
+    const m = mount([{ ...lentils, date: '2026-12-01' }])
+    m.tuesdayLunch()
+    m.click('Lentejas')
+    expect(m.onSetMeal.mock.calls).toEqual([['2026-12-29', 'lunch', 'Lentejas']])
+  })
+})
