@@ -192,3 +192,24 @@ export interface Meal {
   last_editor_name: string | null
   last_editor_color: string | null
 }
+
+// Menús semanales sin fecha. `days`: 0 = lunes.
+export interface Menu {
+  id: string
+  room: string
+  name: string
+  slots: MealSlot[]
+  days: number[]
+  created_at: string
+  updated_at: string
+}
+
+export interface MenuMeal {
+  menu_id: string
+  weekday: number
+  slot: MealSlot
+  text: string
+  updated_at: string
+  last_editor_name: string | null
+  last_editor_color: string | null
+}
