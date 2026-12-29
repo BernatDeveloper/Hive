@@ -13,6 +13,7 @@ const NAMES = {
   expense_account: 'cuentas de gastos',
   expense_recurrence: 'gastos que se repiten',
   meal: 'huecos de menú apuntados',
+  menu: 'menús',
 }
 
 // true = cabe; false = se ha avisado al emisor por su evento de error y el

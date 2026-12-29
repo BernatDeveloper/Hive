@@ -23,6 +23,8 @@ export function cleanInactiveRooms() {
       AND COALESCE((SELECT MAX(updated_at) FROM expense   WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM expense_recurrence WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND COALESCE((SELECT MAX(updated_at) FROM meal      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
+      AND COALESCE((SELECT MAX(updated_at) FROM menu      WHERE room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
+      AND COALESCE((SELECT MAX(mm.updated_at) FROM menu_meal mm JOIN menu m ON m.id = mm.menu_id WHERE m.room = r.name), '') < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
       AND r.created_at                                                               < datetime('now', '-${ROOM_INACTIVITY_YEARS} years')
   `).all().map(r => r.name)
 

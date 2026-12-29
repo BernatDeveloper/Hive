@@ -201,7 +201,13 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - Gastos que se repiten: `expense_recurrence` (plantilla: cuenta, importe, pagador, `shares` en JSON, etiqueta, `frequency` `monthly`|`yearly`, `start_date`, `next_date`, `paused`) y `expense.recurrence_id`. `services/recurringExpenses.js` crea cada gasto al llegar su día (zona de la sala), al arrancar y cada hora (y al instante al crear o editar); avanza `next_date` en la misma transacción, así que no duplica y un gasto borrado no vuelve. Conserva el día de `start_date` (31 → último día en meses cortos). Cuenta cerrada o persona archivada o fuera de la cuenta: `paused`; al reanudar no se recupera lo saltado. Al crear, una fecha atrasada (máx. 1 año) genera los que ya tocaban. Editar o borrar no toca lo creado; borrar una cuenta se lleva sus repeticiones (deshacer las devuelve)
 - Los gastos cuentan como actividad en la limpieza de salas; los generados sin tocar, no (llevan como `updated_at` el de su repetición, que solo cambia con ediciones de una persona). Interfaz en `features/expenses/` (`RecurrenceList`; `ExpenseModal` edita también la repetición)
 
-### Menú semanal: `meal`
+### Menús semanales: `menu`, `menu_meal`
+Rediseño en curso: de momento solo en el servidor; el cliente sigue usando la versión por fechas (`meal`).
+- `menu` (`id`, `room`, `name` ≤60, `slots` y `days` en JSON, `0` = lunes): semana sin fechas. Desactivar un día o una comida no borra sus platos. Máx. 30 por sala
+- `menu_meal`: PK `(menu_id, weekday, slot)`, texto ≤200; gana la última escritura
+- `room.active_menu_id`: el menú que se está siguiendo, o null
+
+### Menú semanal por fechas: `meal`
 - `(room, date, slot)` es la clave primaria: un texto (≤200) por día y hueco, con `updated_at` y atribución. `date` es `YYYY-MM-DD`; `slot` es `breakfast` | `snack_am` | `lunch` | `snack_pm` | `dinner`. Gana la última escritura
 - `room.meal_slots` (JSON, null = `['lunch','dinner']`): huecos que muestra la sala, en el orden del día. Desactivar uno no borra sus comidas
 - Interfaz en `features/menu/`: semana de lunes a domingo; las escrituras son optimistas (`useMeals`). Sin `mealSlots` en `access-granted` (servidor anterior) el módulo no se ofrece. Una celda en edición se guarda al perder el foco, al desmontarse y al ocultar la app, y solo si cambió. "Copiar semana anterior" requiere conexión (no pasa por la cola offline) y ofrece deshacer. "Lista de la compra" (`ShoppingDialog`) añade un ítem por línea (máx. 100) a la lista elegida con `create-list-item` y ack; lo no confirmado se queda en el texto
@@ -212,6 +218,12 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 |--------------|---------|-----------------|
 | `create-room` | `{ name, password, timezone? }` | `room-created` / `room-error`. `timezone` = `Intl.DateTimeFormat().resolvedOptions().timeZone` del creador; si falta o es inválida, `'Europe/Madrid'` |
 | `join-room` | `{ name, password, ... }` o `{ name, token, ... }`, más `editor_name?`, `editor_color?`, `device_id?` | `access-granted` / `access-denied`. Entrando **con contraseña**, `access-granted` incluye `session_token` (dos joins seguidos del mismo socket devuelven el mismo); con `token` no hay scrypt ni token nuevo, y un token no válido se rechaza con `{ reason: 'credentials' }`. `editor_name`/`editor_color` = identidad de dispositivo (Fase 9), usada para la presencia de este socket en la sala; ausente o inválida → `'Invitado'` / un hex por defecto. `device_id` (formato `[A-Za-z0-9_-]{8,64}`) lo da de alta/actualiza en `room_member`. El cliente siempre arma este payload con `buildJoinPayload` (`socket/client.ts`) |
+| `create-menu` | `{ room, name, slots, days }` | `menu-created` `{ menu, meals }` (room broadcast) + **ack** `{ ok, menu? }`. El primer menú de la sala queda activo (`active-menu-updated`) |
+| `update-menu` | `{ room, id, name?, slots?, days? }` | `menu-updated` (el menú, room broadcast). Solo cambia lo enviado |
+| `duplicate-menu` | `{ room, id }` | `menu-created` con sus platos + **ack** `{ ok, menu? }`. La copia no queda activa |
+| `delete-menu` | `{ room, id }` | `menu-deleted` `{ id }` (y `active-menu-updated` si era el activo) + ack `{ undoToken, label }`. Deshacer lo reactiva solo si no se ha elegido otro |
+| `set-active-menu` | `{ room, id }` (`null` = ninguno) | `active-menu-updated` `{ activeMenuId }` |
+| `set-menu-meal` | `{ room, menuId, weekday, slot, text, editor_name?, editor_color? }` | `menu-meal-updated`; `text` vacío borra: `menu-meal-deleted` `{ menu_id, weekday, slot }` |
 | `set-meal` | `{ room, date, slot, text, editor_name?, editor_color? }` | `meal-updated` (la comida completa, room broadcast). `text` vacío borra: `meal-deleted` `{ date, slot }`. Fecha, hueco o texto no válidos se descartan. Cuota agotada → `meal-error` |
 | `copy-meal-week` | `{ room, from, to, editor_name?, editor_color? }` (lunes de cada semana) | Rellena en `to` los huecos visibles y vacíos con los de `from`; un `meal-updated` por comida. **ack** `{ ok, copied, undoToken? }` (`sourceEmpty` si `copied` es 0). Si no cabe en la cuota no copia nada. Deshacer (`undo-delete`) quita solo las que siguen como se copiaron |
 | `update-meal-slots` | `{ room, slots }` | `meal-slots-updated` `{ slots }` (room broadcast). Lista no vacía de huecos conocidos; se guarda sin repetidos y ordenada |
@@ -288,6 +300,9 @@ socket (`sockets/presence.js`).
   expensePersonDelete: true
   meals: Meal[]
   mealSlots: MealSlot[]
+  menus: Menu[]
+  menuMeals: MenuMeal[]
+  activeMenuId: string | null
   session_token?: string   // solo al entrar con contraseña
 }
 ```
@@ -699,7 +714,8 @@ db/
   imports.js          eventos importados de .ics: pendingImports / insertImported / deleteImport sobre `event_import`
   quotas.js           countInRoom / hasRoomFor (lista cerrada de tablas), countRooms, countItemsInList
   index.js            initDb() = createSchema + runMigrations; closeDb() = wal_checkpoint(TRUNCATE) + db.close(); barrel de las queries
-  meals.js            queries del menú semanal (`meal` y `room.meal_slots`)
+  meals.js            queries del menú por fechas (`meal` y `room.meal_slots`)
+  menus.js            queries de los menús semanales (`menu`, `menu_meal`, `room.active_menu_id`)
   rooms.js / sessions.js / events.js / lists.js / notes.js / push.js / members.js / bookmarks.js   queries por dominio (rooms.js: createRoom/verifyRoomAccess/getRoom/replacePasswordHash/updateRoomTimezone; sessions.js: createSession/useSession/deleteSession; events.js: updateEvent con concurrencia optimista; members.js: upsertRoomMember/touchRoomMember/getRoomMembers sobre `room_member`; bookmarks.js: create/update parcial/applyPreview/failStalePreviews/delete/restore + renameTag/deleteTag/restoreBookmarkTags —una transacción por sala— + sanitizeTags/placeholderTitle)
 auth/
   password.js         hashPassword / verifyPassword (scrypt)

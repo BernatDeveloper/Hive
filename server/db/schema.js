@@ -11,7 +11,8 @@ export function createSchema() {
       password_hash TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now')),
       timezone TEXT NOT NULL DEFAULT 'Europe/Madrid',
-      meal_slots TEXT
+      meal_slots TEXT,
+      active_menu_id TEXT
     )
   `)
 
@@ -243,7 +244,34 @@ export function createSchema() {
     )
   `)
 
-  // Menú semanal (db/meals.js): un texto por sala, día y hueco. La clave
+  // Menús semanales sin fecha (db/menus.js). El activo está en
+  // room.active_menu_id.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS menu (
+      id         TEXT PRIMARY KEY,
+      room       TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      name       TEXT NOT NULL,
+      slots      TEXT NOT NULL,
+      days       TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `)
+  db.exec('CREATE INDEX IF NOT EXISTS idx_menu_room ON menu(room)')
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS menu_meal (
+      menu_id           TEXT NOT NULL REFERENCES menu(id) ON DELETE CASCADE,
+      weekday           INTEGER NOT NULL,
+      slot              TEXT NOT NULL,
+      text              TEXT NOT NULL,
+      updated_at        TEXT NOT NULL,
+      last_editor_name  TEXT,
+      last_editor_color TEXT,
+      PRIMARY KEY (menu_id, weekday, slot)
+    )
+  `)
+
+  // Menú por fechas (db/meals.js): un texto por sala, día y hueco. La clave
   // primaria sirve de índice por sala.
   db.exec(`
     CREATE TABLE IF NOT EXISTS meal (
