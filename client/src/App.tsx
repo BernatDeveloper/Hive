@@ -5,9 +5,9 @@ import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
 import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, holdWrites, switchRoom, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
-import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson, Meal, MealSlot } from './types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson, Menu, MenuMeal } from './types'
 import type { ExpenseData } from './features/expenses/useExpenses'
-import type { MenuData } from './features/menu/useMeals'
+import type { MenuData } from './features/menu/useMenus'
 import { parseShareParams } from './features/bookmarks/shareTarget'
 import type { SharedLink } from './features/bookmarks/shareTarget'
 import { parseInviteHash } from './features/invite/inviteLink'
@@ -27,8 +27,9 @@ interface AccessGranted {
   expenseAccounts?: ExpenseAccount[]
   expenseRecurrences?: ExpenseRecurrence[]
   expensePersonDelete?: boolean
-  meals?: Meal[]
-  mealSlots?: MealSlot[]
+  menus?: Menu[]
+  menuMeals?: MenuMeal[]
+  activeMenuId?: string | null
   session_token?: string
 }
 
@@ -41,7 +42,7 @@ export default function App() {
   const [initialNotes, setInitialNotes] = useState<Note[]>([])
   const [initialBookmarks, setInitialBookmarks] = useState<Bookmark[]>([])
   const [initialExpenses, setInitialExpenses] = useState<ExpenseData>({ expenses: [], people: [] })
-  const [initialMenu, setInitialMenu] = useState<MenuData>({ meals: [] })
+  const [initialMenu, setInitialMenu] = useState<MenuData>({ meals: [], activeId: null })
   const [entryNotice, setEntryNotice] = useState<string | null>(null)
   // Enlace que llega desde "Compartir" del sistema (Web Share Target: el
   // manifest abre la app en `/?title=…&text=…&url=…`). Se lee UNA vez al
@@ -156,7 +157,7 @@ export default function App() {
         setInitialNotes(p.notes)
         setInitialBookmarks(p.bookmarks)
         setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences, personDelete: p.expensePersonDelete })
-        setInitialMenu({ meals: p.meals ?? [], slots: p.mealSlots })
+        setInitialMenu({ menus: p.menus, meals: p.menuMeals ?? [], activeId: p.activeMenuId ?? null })
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {

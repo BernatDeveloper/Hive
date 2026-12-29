@@ -27,9 +27,9 @@ import { useBookmarks } from '../bookmarks/useBookmarks'
 import Expenses from '../expenses/Expenses'
 import { useExpenses } from '../expenses/useExpenses'
 import type { ExpenseData } from '../expenses/useExpenses'
-import WeeklyMenu from '../menu/WeeklyMenu'
-import { useMeals } from '../menu/useMeals'
-import type { MenuData } from '../menu/useMeals'
+import Menus from '../menu/Menus'
+import { useMenus } from '../menu/useMenus'
+import type { MenuData } from '../menu/useMenus'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import { useConnection } from '../../socket'
@@ -123,7 +123,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const notes = useNotes(room.name, initialNotes)
   const bookmarks = useBookmarks(room.name, initialBookmarks)
   const expenses = useExpenses(room.name, initialExpenses)
-  const menu = useMeals(room.name, initialMenu)
+  const menu = useMenus(room.name, initialMenu)
   const undo = useUndo(room.name)
   const online = useConnection() === 'connected'
   useRoomLost(room.name, onLeave)
@@ -300,7 +300,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       <main className="dashboard-main">
         {/* Un fallo al pintar un módulo no se lleva el resto de la sala. */}
         <ErrorBoundary key={activeModule ?? 'grid'} onBack={activeModule === null ? undefined : () => setActiveModule(null)}>
-          {activeModule === null && <ModuleGrid onSelect={setActiveModule} hidden={menu.slots ? [] : ['menu']} notice={!showSettings && <PushPrompt room={room.name} />} />}
+          {activeModule === null && <ModuleGrid onSelect={setActiveModule} hidden={menu.menus ? [] : ['menu']} notice={!showSettings && <PushPrompt room={room.name} />} />}
           {activeModule === 'calendar' && (
             <Calendar
               lists={lists.lists}
@@ -365,19 +365,22 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onFocusHandled={() => setBookmarksFocusId(null)}
             />
           )}
-          {activeModule === 'menu' && menu.slots && (
-            <WeeklyMenu
+          {activeModule === 'menu' && menu.menus && (
+            <Menus
+              menus={menu.menus}
               meals={menu.meals}
-              slots={menu.slots}
+              activeId={menu.activeId}
               error={menu.error}
               onClearError={menu.clearError}
-              onSetMeal={menu.setMeal}
-              onSetSlots={menu.setSlots}
               online={online}
               lists={lists.lists}
               onAddItem={lists.addItemConfirmed}
-              onCopyWeek={menu.copyWeek}
-              onCopied={(copied, undoToken) => undo.offer({ undoToken, message: copied === 1 ? '1 comida copiada' : `${copied} comidas copiadas` })}
+              onCreate={menu.createMenu}
+              onUpdate={menu.updateMenu}
+              onDuplicate={menu.duplicateMenu}
+              onDelete={(id) => { menu.deleteMenu(id).then(undo.offer) }}
+              onActivate={menu.setActive}
+              onSetMeal={menu.setMeal}
             />
           )}
           {activeModule === 'expenses' && (

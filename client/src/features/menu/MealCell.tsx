@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Meal } from '../../types'
-import { suggestDishes } from './week'
+import type { MealSlot, MenuMeal } from '../../types'
+import { suggestDishes } from './menus'
 
 interface Props {
   label: string
-  meal?: Meal
-  meals: Meal[]
+  slot: MealSlot
+  meal?: MenuMeal
+  meals: MenuMeal[]
   onSave: (text: string) => void
 }
 
-export default function MealCell({ label, meal, meals, onSave }: Props) {
+export default function MealCell({ label, slot, meal, meals, onSave }: Props) {
   // null = sin editar.
   const [draft, setDraft] = useState<string | null>(null)
   // Lo escrito y lo que había al empezar, para guardar aunque la celda
@@ -62,7 +63,7 @@ export default function MealCell({ label, meal, meals, onSave }: Props) {
 
   if (draft === null) {
     return (
-      <button type="button" className={`menu-cell${meal ? '' : ' is-empty'}`} onClick={start}>
+      <button type="button" className={`menu-cell menu-slot--${slot}${meal ? '' : ' is-empty'}`} onClick={start}>
         <span className="menu-cell-slot">{label}</span>
         <span className="menu-cell-text">{meal?.text ?? 'Añadir'}</span>
       </button>
@@ -71,7 +72,7 @@ export default function MealCell({ label, meal, meals, onSave }: Props) {
 
   const suggestions = suggestDishes(meals, draft)
   return (
-    <div className="menu-cell is-editing">
+    <div className={`menu-cell is-editing menu-slot--${slot}`}>
       <label className="menu-cell-slot">
         {label}
         <input
