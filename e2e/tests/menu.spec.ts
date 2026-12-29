@@ -20,4 +20,10 @@ test('lo apuntado en el menú llega a otro dispositivo, también al cambiar de s
   await ana.locator('.menu-cell-input').fill('Tortilla')
   await ana.keyboard.press('Enter')
   await expect(today(bea).getByRole('button', { name: 'Cena Tortilla' })).toBeVisible()
+
+  await ana.getByRole('button', { name: 'Semana siguiente' }).click()
+  await ana.getByRole('button', { name: 'Copiar semana anterior' }).click()
+  await expect(ana.getByRole('button', { name: 'Cena Tortilla' })).toBeVisible()
+  await ana.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(ana.getByRole('button', { name: 'Cena Tortilla' })).toHaveCount(0)
 })

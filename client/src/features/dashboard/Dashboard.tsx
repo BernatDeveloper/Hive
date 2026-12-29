@@ -32,6 +32,7 @@ import { useMeals } from '../menu/useMeals'
 import type { MenuData } from '../menu/useMeals'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
+import { useConnection } from '../../socket'
 import UndoToast from './UndoToast'
 import ErrorBoundary from '../../shared/ErrorBoundary'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
@@ -124,6 +125,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const expenses = useExpenses(room.name, initialExpenses)
   const menu = useMeals(room.name, initialMenu)
   const undo = useUndo(room.name)
+  const online = useConnection() === 'connected'
   useRoomLost(room.name, onLeave)
 
   function openSearchEvent(event: Event) {
@@ -371,6 +373,9 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onClearError={menu.clearError}
               onSetMeal={menu.setMeal}
               onSetSlots={menu.setSlots}
+              online={online}
+              onCopyWeek={menu.copyWeek}
+              onCopied={(copied, undoToken) => undo.offer({ undoToken, message: copied === 1 ? '1 comida copiada' : `${copied} comidas copiadas` })}
             />
           )}
           {activeModule === 'expenses' && (
@@ -400,7 +405,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       </main>
 
       {undo.toast && (
-        <UndoToast label={undo.toast.label} onUndo={undo.undo} onDismiss={undo.dismiss} />
+        <UndoToast label={undo.toast.label} message={undo.toast.message} onUndo={undo.undo} onDismiss={undo.dismiss} />
       )}
 
       {showSettings && (

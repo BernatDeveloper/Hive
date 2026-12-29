@@ -134,3 +134,59 @@ test('borrar la sala borra su menú', async () => {
   db.prepare('DELETE FROM room WHERE name = ?').run(name)
   assert.deepEqual(getMeals(name), [])
 })
+
+const copy = (s, room, from = '2026-12-28', to = '2027-01-04') => s.timeout(2000).emitWithAck('copy-meal-week', { room, from, to })
+const byDay = name => getMeals(name).map(m => `${m.date} ${m.slot} ${m.text}`)
+
+test('copiar semana rellena solo los huecos vacíos y visibles, cruzando de año', async () => {
+  const { s, name } = await setup('10.90.0.13')
+  for (const extra of [
+    { date: '2026-12-28', text: 'Lentejas' },
+    { date: '2027-01-03', slot: 'dinner', text: 'Sopa' },
+    { date: '2026-12-29', text: 'Arroz' },
+    { date: '2026-12-28', slot: 'breakfast', text: 'Oculto' },
+    { date: '2027-01-05', text: 'Ya estaba' },
+  ]) await send(s, 'set-meal', meal(name, extra), 'meal-updated')
+
+  const res = await copy(s, name)
+  assert.equal(res.ok, true)
+  assert.equal(res.copied, 2)
+  assert.deepEqual(byDay(name).filter(m => m >= '2027-01-04'), [
+    '2027-01-04 lunch Lentejas', '2027-01-05 lunch Ya estaba', '2027-01-10 dinner Sopa',
+  ])
+  assert.equal((await copy(s, name)).copied, 0)
+})
+
+test('copiar semana avisa si la anterior está vacía y rechaza fechas que no son lunes', async () => {
+  const { s, name } = await setup('10.90.0.14')
+  assert.deepEqual(await copy(s, name), { ok: true, copied: 0, sourceEmpty: true })
+  for (const [from, to] of [['2026-12-29', '2027-01-04'], ['2026-12-28', '2026-12-28'], ['x', '2027-01-04']]) {
+    assert.deepEqual(await copy(s, name, from, to), { ok: false })
+  }
+})
+
+test('deshacer la copia quita solo lo que nadie ha editado', async () => {
+  const { s, name } = await setup('10.90.0.15')
+  await send(s, 'set-meal', meal(name, { date: '2026-12-28', text: 'Lentejas' }), 'meal-updated')
+  await send(s, 'set-meal', meal(name, { date: '2026-12-29', text: 'Arroz' }), 'meal-updated')
+  const { undoToken } = await copy(s, name)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  await send(s, 'set-meal', meal(name, { date: '2027-01-05', text: 'Cambiado' }), 'meal-updated')
+
+  assert.deepEqual(await s.timeout(2000).emitWithAck('undo-delete', { room: name, token: undoToken }), { ok: true })
+  assert.deepEqual(byDay(name), ['2026-12-28 lunch Lentejas', '2026-12-29 lunch Arroz', '2027-01-05 lunch Cambiado'])
+})
+
+test('una copia que no cabe en la cuota no copia nada', async () => {
+  const { s, name } = await setup('10.90.0.16')
+  await send(s, 'set-meal', meal(name, { date: '2026-12-28' }), 'meal-updated')
+  await send(s, 'set-meal', meal(name, { date: '2026-12-29' }), 'meal-updated')
+  const max = LIMITS.maxPerRoom.meal
+  LIMITS.maxPerRoom.meal = 3
+  try {
+    assert.deepEqual(await copy(s, name), { ok: false })
+    assert.equal(getMeals(name).length, 2)
+  } finally {
+    LIMITS.maxPerRoom.meal = max
+  }
+})

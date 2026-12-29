@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './menu.css'
 import type { Meal, MealSlot } from '../../types'
+import type { CopyResult } from './useMeals'
 import { addDaysToDateStr, todayDateStr } from '../calendar/dateUtils'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
 import { dayLabel, weekDays, weekLabel, weekStart } from './week'
@@ -28,16 +29,33 @@ interface Props {
   onClearError: () => void
   onSetMeal: (date: string, slot: MealSlot, text: string) => void
   onSetSlots: (slots: MealSlot[]) => void
+  online: boolean
+  onCopyWeek: (from: string, to: string) => Promise<CopyResult>
+  onCopied: (copied: number, undoToken: string) => void
 }
 
-export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMeal, onSetSlots }: Props) {
+export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMeal, onSetSlots, online, onCopyWeek, onCopied }: Props) {
   const today = todayDateStr()
   const [monday, setMonday] = useState(() => weekStart(today))
   const [showSlots, setShowSlots] = useState(false)
   useBackLayer(showSlots, BACK_LEVEL.popover, () => setShowSlots(false))
 
   const byCell = new Map(meals.map(m => [`${m.date} ${m.slot}`, m]))
+  // El aviso pertenece a la semana en la que se pidió la copia.
+  const [notice, setNotice] = useState<{ week: string; text: string } | null>(null)
+  const [copying, setCopying] = useState(false)
   const move = (days: number) => setMonday(current => addDaysToDateStr(current, days))
+
+  async function copyPrevious() {
+    const week = monday
+    setNotice(null)
+    setCopying(true)
+    const res = await onCopyWeek(addDaysToDateStr(week, -7), week)
+    setCopying(false)
+    if (!res.ok) setNotice({ week, text: 'No se pudo copiar la semana' })
+    else if (res.copied && res.undoToken) onCopied(res.copied, res.undoToken)
+    else setNotice({ week, text: res.sourceEmpty ? 'La semana anterior está vacía' : 'No quedan huecos que rellenar' })
+  }
 
   function toggleSlot(slot: MealSlot) {
     const next = ALL_SLOTS.filter(s => (s === slot) !== slots.includes(s))
@@ -78,6 +96,11 @@ export default function WeeklyMenu({ meals, slots, error, onClearError, onSetMea
           {error} <button type="button" className="btn-ghost" onClick={onClearError}>Cerrar</button>
         </p>
       )}
+
+      <div className="menu-copy">
+        <button type="button" className="btn-ghost" onClick={copyPrevious} disabled={!online || copying}>Copiar semana anterior</button>
+        <span role="status">{!online ? 'Necesita conexión' : notice?.week === monday ? notice.text : ''}</span>
+      </div>
 
       <div className="menu-days">
         {weekDays(monday).map(day => (
