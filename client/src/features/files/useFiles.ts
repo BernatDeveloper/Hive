@@ -94,25 +94,31 @@ export function useFiles(room: string, initial: RoomFile[] | undefined) {
     busy.current = false
   }
 
-  // El token va en una cabecera, así que no vale un enlace directo: se baja a
-  // memoria y se guarda desde ahí.
+  // El token va en una cabecera, así que no vale un enlace ni un <img> directo:
+  // el contenido se trae a memoria. Falla con un mensaje para mostrar.
+  async function load(file: RoomFile): Promise<Blob> {
+    let res: Response
+    try {
+      res = await fetch(`${SERVER_URL}/files/${file.id}`, { headers: authHeaders(room) })
+      if (res.ok) return await res.blob()
+    } catch {
+      throw new Error(errorMessage(undefined))
+    }
+    throw new Error(errorMessage(errorCode(await res.text())))
+  }
+
   async function download(file: RoomFile) {
     setErrors([])
     try {
-      const res = await fetch(`${SERVER_URL}/files/${file.id}`, { headers: authHeaders(room) })
-      if (!res.ok) {
-        setErrors([`${file.name}: ${errorMessage(errorCode(await res.text()))}`])
-        return
-      }
-      const url = URL.createObjectURL(await res.blob())
+      const url = URL.createObjectURL(await load(file))
       const link = document.createElement('a')
       link.href = url
       link.download = file.name
       link.click()
       // Algunos navegadores empiezan a leer el blob después del clic.
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch {
-      setErrors([`${file.name}: ${errorMessage(undefined)}`])
+    } catch (err) {
+      setErrors([`${file.name}: ${(err as Error).message}`])
     }
   }
 
@@ -122,6 +128,7 @@ export function useFiles(room: string, initial: RoomFile[] | undefined) {
     errors,
     clearErrors: () => setErrors([]),
     upload,
+    load,
     download,
     deleteFile: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-file', { room, id }, {}),
   }

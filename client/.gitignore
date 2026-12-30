@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# copiado de pdfjs-dist al arrancar Vite
+public/pdfjs/

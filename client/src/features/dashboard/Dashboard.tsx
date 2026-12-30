@@ -395,6 +395,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               online={online}
               onClearErrors={files.clearErrors}
               onUpload={files.upload}
+              onLoad={files.load}
               onDownload={files.download}
               onDelete={(id) => { files.deleteFile(id).then(undo.offer) }}
             />

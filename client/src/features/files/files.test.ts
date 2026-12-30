@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkFile, errorMessage, formatSize, extensionOf, MAX_FILE_BYTES } from './files'
+import { checkFile, errorMessage, formatSize, extensionOf, previewKind, MAX_FILE_BYTES } from './files'
 
 describe('checkFile', () => {
   it('admite los formatos de la lista sin distinguir mayúsculas', () => {
@@ -32,5 +32,14 @@ describe('textos', () => {
     expect(formatSize(1.5 * 1024 * 1024)).toBe('1,5 MB')
     expect(extensionOf('informe.final.PDF')).toBe('pdf')
     expect(extensionOf('sin-extension')).toBe('')
+  })
+})
+
+describe('previewKind', () => {
+  it('solo previsualiza imágenes y PDF', () => {
+    expect(previewKind('a.PDF')).toBe('pdf')
+    expect(previewKind('a.webp')).toBe('image')
+    expect(previewKind('a.xlsx')).toBeNull()
+    expect(previewKind('a.csv')).toBeNull()
   })
 })
