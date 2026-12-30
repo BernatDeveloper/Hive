@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import './files.css'
 import type { RoomFile } from '../../types'
 import { formatRelativeTime } from '../../shared/relativeTime'
@@ -49,11 +49,13 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<FileCategory | 'all'>('all')
   const usage = storageUsage(files)
+  const closeViewer = useCallback(() => setViewingId(null), [])
   // Si otra persona borra el fichero abierto, el visor se cierra.
   const viewing = files.find(f => f.id === viewingId)
   const sorted = files
     .filter(f => filter === 'all' || categoryOf(f.name) === filter)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const selected = CATEGORIES.find(c => c.id === filter)
 
   return (
     <div className="files">
@@ -74,23 +76,34 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
           >
             {usage.byCategory.map(c => <span key={c.id} className={`files-cat-${c.id}`} style={{ width: `${c.percent}%` }} />)}
           </div>
-          {usage.byCategory.length > 0 && (
-            <ul className="files-legend">
-              {usage.byCategory.map(c => (
-                <li key={c.id} className={`files-cat-${c.id}`}>{c.label} {formatSize(c.bytes)}</li>
-              ))}
-            </ul>
-          )}
+          <div className="files-types" role="group" aria-label="Filtrar por tipo">
+            {CATEGORIES.map(c => {
+              const bytes = usage.byCategory.find(used => used.id === c.id)?.bytes ?? 0
+              const active = filter === c.id
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`files-cat-${c.id}`}
+                  aria-pressed={active}
+                  disabled={bytes === 0 && !active}
+                  onClick={() => setFilter(active ? 'all' : c.id)}
+                >
+                  <span>{c.label}</span>
+                  <strong>{formatSize(bytes)}</strong>
+                </button>
+              )
+            })}
+          </div>
         </div>
         <p className="files-hint">
           {online ? 'PDF, PNG, JPG, WebP, XLSX y CSV · máximo 10 MB' : 'Subir ficheros necesita conexión.'}
         </p>
 
-        {files.length > 0 && (
-          <div className="files-filters" role="group" aria-label="Filtrar por tipo">
-            {[{ id: 'all' as const, label: 'Todos' }, ...CATEGORIES].map(c => (
-              <button key={c.id} type="button" aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>{c.label}</button>
-            ))}
+        {selected && (
+          <div className="files-filtered">
+            <span>{sorted.length} {sorted.length === 1 ? selected.one : selected.many}</span>
+            <button type="button" className="btn-ghost" onClick={() => setFilter('all')}>Ver todos</button>
           </div>
         )}
 
@@ -166,7 +179,17 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
       </div>
 
       {viewing && (
-        <FileViewer key={viewing.id} file={viewing} onLoad={onLoad} onDownload={onDownload} onClose={() => setViewingId(null)} />
+        <FileViewer
+          file={viewing}
+          files={sorted.filter(f => previewKind(f.name))}
+          online={online}
+          onShow={setViewingId}
+          onLoad={onLoad}
+          onDownload={onDownload}
+          onRename={id => { setViewingId(null); setRenamingId(id) }}
+          onDelete={id => { setViewingId(null); onDelete(id) }}
+          onClose={closeViewer}
+        />
       )}
     </div>
   )

@@ -39,28 +39,38 @@
 .files-storage.is-full .files-storage-free { color: var(--danger); font-weight: 700; }
 .files-storage-bar { display: flex; gap: 2px; height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .files-storage-bar span { min-width: 3px; background: var(--file-color); }
-.files-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; font-size: 0.75rem; color: var(--muted); }
-.files-legend li { display: flex; align-items: center; gap: 0.35rem; }
-.files-legend li::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--file-color); }
+.files-types { display: flex; gap: 0.5rem; }
+.files-types button {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0 0.6rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+.files-types button span { display: flex; align-items: center; gap: 0.35rem; }
+.files-types button span::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--file-color); }
+.files-types button strong { font-size: 0.85rem; white-space: nowrap; }
+.files-types button[aria-pressed="true"] { border-color: var(--file-color); background: color-mix(in srgb, var(--file-color) 14%, transparent); }
+.files-types button:disabled { opacity: 0.5; cursor: default; }
+
+.files-filtered { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+.files-filtered button { min-height: 44px; color: var(--primary); font-weight: 600; }
 
 .files-hint,
 .files-empty { font-size: 0.8rem; color: var(--muted); text-align: center; }
 .files-empty { padding: 2rem 0; }
-
-.files-filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.files-filters button {
-  flex: 1 1 auto; /* los cuatro en una línea, también a 360px */
-  min-height: 44px;
-  padding: 0 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.files-filters button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
 
 .files-dock {
   position: absolute;
@@ -217,10 +227,8 @@ button.files-open:disabled { cursor: default; }
   align-items: center;
   gap: 0.25rem;
   padding: 0.35rem 0.5rem;
-  background: var(--surface);
 }
-.viewer-bar { border-bottom: 1px solid var(--border); padding-top: max(0.35rem, env(safe-area-inset-top)); }
-.viewer-pages { justify-content: center; border-top: 1px solid var(--border); padding-bottom: max(0.35rem, env(safe-area-inset-bottom)); }
+.viewer-bar { padding-top: max(0.35rem, env(safe-area-inset-top)); }
 
 .viewer-name {
   flex: 1;
@@ -232,13 +240,32 @@ button.files-open:disabled { cursor: default; }
   font-size: 0.9rem;
 }
 
-.viewer-button { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; flex-shrink: 0; }
+.viewer-button { width: 44px; height: 44px; padding: 0; font-size: 1.5rem; flex-shrink: 0; }
 .viewer-button:disabled { opacity: 0.35; cursor: default; }
-.viewer-download { min-height: 44px; padding: 0 0.5rem; font-size: 0.85rem; }
 
-.viewer-body { flex: 1; min-height: 0; overflow: auto; padding: 0.5rem; }
-/* Centrado que no corta el lado izquierdo al ampliar. */
-.viewer-page { display: block; margin: 0 auto; height: auto; background: #fff; }
+.viewer-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* El pellizco lo gestiona la app; el navegador solo desplaza. */
+.viewer-body { flex: 1; min-height: 0; overflow: auto; padding: 0.5rem 1rem; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+/* Centrado que no corta los bordes al ampliar. */
+.viewer-body:not(.viewer-sheet) { display: flex; }
+.viewer-body:not(.viewer-sheet) > * { margin: auto; flex-shrink: 0; }
+/* Sin eventos propios: si el lienzo se sustituye a mitad de un pellizco, no se corta. */
+.viewer-page { display: block; height: auto; background: #fff; box-shadow: var(--shadow-lg); pointer-events: none; user-select: none; }
+
+.viewer-nav {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.5rem 0 max(0.75rem, env(safe-area-inset-bottom));
+  padding: 0.1rem 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.85rem;
+}
+.viewer-nav span { min-width: 4.5rem; text-align: center; }
 
 .viewer-message { flex: 1; padding: 2rem 1rem; text-align: center; color: var(--muted); }
 
@@ -258,6 +285,7 @@ button.files-open:disabled { cursor: default; }
 .viewer-sheet thead th { top: 0; z-index: 1; }
 .viewer-sheet tbody th { left: 0; }
 .viewer-sheet thead th:first-child { left: 0; z-index: 2; }
+.viewer-pages { border-top: 1px solid var(--border); background: var(--surface); }
 .viewer-note { padding: 0.4rem 0.75rem; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--border); }
 .viewer-tabs { justify-content: flex-start; overflow-x: auto; }
 .viewer-tabs button { min-height: 44px; flex-shrink: 0; }

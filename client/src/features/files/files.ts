@@ -56,10 +56,10 @@ export function previewKind(name: string): 'image' | 'pdf' | 'sheet' | null {
 export type FileCategory = 'image' | 'doc' | 'sheet'
 
 // En el orden en que salen en los filtros y en la barra de espacio.
-export const CATEGORIES: { id: FileCategory; label: string }[] = [
-  { id: 'doc', label: 'Documentos' },
-  { id: 'image', label: 'Imágenes' },
-  { id: 'sheet', label: 'Hojas' },
+export const CATEGORIES: { id: FileCategory; label: string; one: string; many: string }[] = [
+  { id: 'doc', label: 'Docs', one: 'documento', many: 'documentos' },
+  { id: 'image', label: 'Imágenes', one: 'imagen', many: 'imágenes' },
+  { id: 'sheet', label: 'Hojas', one: 'hoja', many: 'hojas' },
 ]
 
 export function categoryOf(name: string): FileCategory {
