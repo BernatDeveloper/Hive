@@ -36,10 +36,11 @@ describe('textos', () => {
 })
 
 describe('previewKind', () => {
-  it('solo previsualiza imágenes y PDF', () => {
+  it('previsualiza imágenes, PDF y hojas de cálculo', () => {
     expect(previewKind('a.PDF')).toBe('pdf')
     expect(previewKind('a.webp')).toBe('image')
-    expect(previewKind('a.xlsx')).toBeNull()
-    expect(previewKind('a.csv')).toBeNull()
+    expect(previewKind('a.XLSX')).toBe('sheet')
+    expect(previewKind('a.csv')).toBe('sheet')
+    expect(previewKind('a.docx')).toBeNull()
   })
 })

@@ -122,3 +122,24 @@ button.files-open:disabled { cursor: default; }
 .viewer-page { display: block; margin: 0 auto; height: auto; background: #fff; }
 
 .viewer-message { flex: 1; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+
+/* Hojas de cálculo: cabeceras fijas y celdas en una sola línea */
+.viewer-sheet { padding: 0; }
+.viewer-sheet table { border-collapse: separate; border-spacing: 0; }
+.viewer-sheet th,
+.viewer-sheet td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.25em 0.6em;
+  text-align: left;
+  vertical-align: top;
+}
+.viewer-sheet td { white-space: pre; max-width: 24em; overflow: hidden; text-overflow: ellipsis; }
+.viewer-sheet th { position: sticky; background: var(--surface); color: var(--muted); font-weight: 600; text-align: center; }
+.viewer-sheet thead th { top: 0; z-index: 1; }
+.viewer-sheet tbody th { left: 0; }
+.viewer-sheet thead th:first-child { left: 0; z-index: 2; }
+.viewer-note { padding: 0.4rem 0.75rem; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--border); }
+.viewer-tabs { justify-content: flex-start; overflow-x: auto; }
+.viewer-tabs button { min-height: 44px; flex-shrink: 0; }
+.viewer-tabs button[aria-selected="true"] { font-weight: 700; color: var(--primary); }

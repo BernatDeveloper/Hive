@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { RoomFile } from '../../types'
 import { useBackLayer, BACK_LEVEL } from '../../shared/useBackLayer'
-import { previewKind } from './files'
+import { extensionOf, previewKind } from './files'
 import ImageView from './ImageView'
+import SheetView from './SheetView'
 
 // pdf.js pesa bastante: solo se descarga al abrir el primer PDF.
 const PdfView = lazy(() => import('./PdfView'))
@@ -42,7 +43,9 @@ export default function FileViewer({ file, onLoad, onDownload, onClose }: Props)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [isTop, onClose])
 
-  const fail = () => setError('No se puede mostrar este fichero. Descárgalo para abrirlo.')
+  const fail = useCallback((message?: string) => {
+    setError(message ?? 'No se puede mostrar este fichero. Descárgalo para abrirlo.')
+  }, [])
 
   return (
     <div className="viewer" role="dialog" aria-modal="true" aria-label={file.name}>
@@ -62,6 +65,8 @@ export default function FileViewer({ file, onLoad, onDownload, onClose }: Props)
         <Suspense fallback={<p className="viewer-message" role="status">Cargando…</p>}>
           <PdfView blob={blob} zoom={zoom} onError={fail} />
         </Suspense>
+      ) : previewKind(file.name) === 'sheet' ? (
+        <SheetView blob={blob} csv={extensionOf(file.name) === 'csv'} zoom={zoom} onError={fail} />
       ) : (
         <ImageView blob={blob} name={file.name} zoom={zoom} onError={fail} />
       )}
