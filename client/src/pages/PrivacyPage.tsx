@@ -4,7 +4,7 @@ import HiveLogo from '../shared/HiveLogo'
 
 // Fecha de la última revisión del texto: cámbiala cada vez que cambie lo que
 // la app recoge o cómo lo trata (y revisa que sigue siendo cierto — ver CLAUDE.md).
-const LAST_UPDATED = '29 de diciembre de 2026'
+const LAST_UPDATED = '30 de diciembre de 2026'
 
 // Correo de contacto para asuntos de privacidad. Por defecto el del
 // responsable del servicio; otra instalación puede cambiarlo al construir el
@@ -101,6 +101,7 @@ export default function PrivacyPage() {
           </li>
           <li><code>pushOffRooms</code> y <code>pushPromptDismissed</code>: en qué salas has apagado los avisos en este dispositivo, y cuándo respondiste «Ahora no» al ofrecértelos, para no volver a preguntar en una semana.</li>
           <li><code>bookmarksView</code>: si prefieres ver los marcadores como tarjetas o como lista.</li>
+          <li><code>moduleOrder</code>: el orden en que has colocado los módulos.</li>
           <li><code>lastPayer:&lt;sala&gt;</code>: quién pagó el último gasto que apuntaste, para preseleccionarlo.</li>
         </ul>
         <p>Puedes borrar todo esto en cualquier momento desde los ajustes de tu navegador («datos del sitio»).</p>

@@ -1,6 +1,12 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import './module-grid.css'
 import InstallButton from '../../shared/InstallButton'
+import DragHandle from '../../shared/DragHandle'
+import { useDragReorder, inDragOrder } from '../../shared/useDragReorder'
+import { useFlip } from '../../shared/useFlip'
+import { moveId } from '../../shared/order'
+import { loadOrder, moveVisible, saveOrder } from './moduleOrder'
 
 type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses' | 'menu'
 
@@ -75,21 +81,48 @@ interface Props {
 }
 
 export default function ModuleGrid({ onSelect, notice, hidden = [] }: Props) {
+  const [saved, setSaved] = useState(() => loadOrder(MODULES.map(m => m.id)))
+  const visible = saved.filter(id => !hidden.includes(id))
+
+  function reorder(ids: ModuleId[]) {
+    const next = moveVisible(saved, ids)
+    setSaved(next)
+    saveOrder(next)
+  }
+
+  const { containerRef, draggingId, order, start } = useDragReorder(visible, ids => reorder(ids as ModuleId[]))
+  useFlip(containerRef)
+  const modules = inDragOrder(MODULES.filter(m => visible.includes(m.id)), order)
+
   return (
     <div className="dashboard-grid-wrapper">
       {notice}
       <p className="dashboard-grid-title">Módulos</p>
-      <div className="dashboard-grid">
-        {MODULES.filter(m => !hidden.includes(m.id)).map(m => (
-          <button
+      <div className="dashboard-grid" ref={containerRef}>
+        {modules.map(m => (
+          <div
             key={m.id}
-            className="module-card module-card--active"
-            onClick={() => onSelect(m.id)}
+            className="module-slot"
+            data-item-id={m.id}
+            data-dragging={draggingId === m.id || undefined}
           >
-            <span className="module-icon">{m.icon}</span>
-            <span className="module-title">{m.title}</span>
-            <span className="module-desc">{m.description}</span>
-          </button>
+            <button className="module-card module-card--active" onClick={() => onSelect(m.id)}>
+              <span className="module-icon">{m.icon}</span>
+              <span className="module-title">{m.title}</span>
+              <span className="module-desc">{m.description}</span>
+            </button>
+            <DragHandle
+              label={m.title}
+              drag={{
+                dragging: draggingId === m.id,
+                onStart: e => start(m.id, e),
+                onStep: step => {
+                  const next = moveId(visible, m.id, visible.indexOf(m.id) + step) as ModuleId[]
+                  if (next.join() !== visible.join()) reorder(next)
+                },
+              }}
+            />
+          </div>
         ))}
       </div>
       <InstallButton className="dashboard-install" />

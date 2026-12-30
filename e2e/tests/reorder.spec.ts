@@ -42,3 +42,25 @@ test('reordenar marcadores en la vista de lista', async ({ device, room }) => {
   await openModule(page, 'Marcadores')
   await expect.poll(hrefs).toBe('acb')
 })
+
+test('reordenar módulos: se recuerda en el dispositivo y el asa no abre el módulo', async ({ device, room }) => {
+  const page = await device('Ana')
+  await createRoom(page, room, 'Ana')
+  const titles = page.locator('.module-title')
+  await expect(titles.first()).toHaveText('Calendario')
+
+  // En rejilla hay que moverse también en horizontal: se suelta en la mitad
+  // izquierda de la primera tarjeta.
+  const from = (await page.getByRole('button', { name: 'Mover Notas ' }).boundingBox())!
+  const to = (await page.locator('.module-card').first().boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 4, to.y + to.height / 2, { steps: 10 })
+  await page.mouse.up()
+
+  await expect(titles.first()).toHaveText('Notas')
+  await page.getByRole('button', { name: 'Mover Notas ' }).click()
+  await expect(page.locator('.dashboard-grid')).toBeVisible()
+  await page.reload()
+  await expect(titles.first()).toHaveText('Notas')
+})
