@@ -4,8 +4,8 @@ import { createRateLimiter } from '../lib/rateLimit.js'
 import { LIMITS } from '../config/limits.js'
 import { ipOf } from './ip.js'
 
-// El servidor HTTP solo expone GET /health (todo lo demás va por Socket.io),
-// así que la política es "no hay nada que embeber ni ejecutar".
+// El servidor HTTP solo expone GET /health y los ficheros (que se sirven como
+// adjunto; todo lo demás va por Socket.io), así que la política es "no hay nada que embeber ni ejecutar".
 export function securityHeaders(req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('X-Frame-Options', 'DENY')

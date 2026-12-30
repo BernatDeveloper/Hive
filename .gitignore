@@ -12,6 +12,9 @@ dist/
 # Copias de seguridad de la base de datos (VACUUM INTO)
 backups/
 
+# Ficheros subidos
+server/files/
+
 # Documentos de planificación antiguos (siguen en disco)
 docs/historial/
 

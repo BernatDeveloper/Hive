@@ -41,6 +41,12 @@ export const LIMITS = {
   passwordHashConcurrency: 2,
   passwordHashQueue: 50,
 
+  // ─── Ficheros ───
+  maxFileBytes: 10 * 1024 * 1024,
+  maxRoomFileBytes: 200 * 1024 * 1024,
+  maxTotalFileBytes: 2 * 1024 * 1024 * 1024,
+  uploadsPerMinutePerIp: 30,
+
   // ─── Cuotas de datos ───
   // Una persona con la contraseña (o un script con ella) no debe poder llenar
   // el disco. Holgadas para uso real.
@@ -57,6 +63,7 @@ export const LIMITS = {
     expense_account: 300,
     expense_recurrence: 200,
     menu: 30,
+    file: 500,
   },
 
   // ─── HTTP ───

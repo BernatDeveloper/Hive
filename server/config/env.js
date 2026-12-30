@@ -1,5 +1,7 @@
 // Carga el .env (si existe) y expone la configuración ya resuelta.
 // Debe importarse ANTES que cualquier módulo que lea `config` (p. ej. db/connection).
+import { dirname, join } from 'node:path'
+
 try {
   process.loadEnvFile()
 } catch {
@@ -24,6 +26,9 @@ export const config = {
   clientOrigin: process.env.CLIENT_ORIGIN || null, // dominio de producción
   dbPath: process.env.DB_PATH || './hive.db',
   backupDir: process.env.BACKUP_DIR || './backups',
+  // Ficheros subidos. Por defecto junto a la base de datos, para que caigan en
+  // el mismo volumen persistente sin configurar nada.
+  filesDir: process.env.FILES_DIR || join(dirname(process.env.DB_PATH || './hive.db'), 'files'),
   // Confiar en X-Forwarded-For para la IP del cliente (rate limiting). Poner a
   // 'true' SOLO detrás de un proxy inverso propio que reescriba esa cabecera.
   trustProxy: process.env.TRUST_PROXY === 'true',

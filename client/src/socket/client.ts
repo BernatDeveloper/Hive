@@ -4,9 +4,9 @@ import { getCurrentSubscription } from '../push'
 import { parseSavedRooms, upsertRoom, removeRoom, toRemembered, wasReplaced } from './session'
 import type { RememberedRoom, SavedRooms } from './session'
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001'
+export const SERVER_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001'
 
-export const socket = io(SOCKET_URL, {
+export const socket = io(SERVER_URL, {
   timeout: 8000,
   reconnection: true,
   reconnectionAttempts: Infinity,
@@ -50,6 +50,12 @@ export function forgetRoom(name: string) {
 // puede haber entrado de nuevo, lo que sustituye el token de este dispositivo.
 function latestCredentials(name: string): RememberedRoom | null {
   return getStoredRoom(name) ?? (currentRoom?.name === name ? currentRoom : null)
+}
+
+// Para las rutas HTTP (ficheros), que se autentican con el token de la sala.
+export function getSessionToken(name: string): string | null {
+  const room = latestCredentials(name)
+  return room && 'token' in room ? room.token : null
 }
 
 // "Salir de la sala": además de olvidarla aquí, el servidor debe sacar este
