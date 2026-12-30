@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkFile, errorMessage, formatSize, extensionOf, previewKind, splitName, storageUsage, MAX_FILE_BYTES, MAX_ROOM_BYTES } from './files'
+import { categoryOf, checkFile, errorMessage, formatSize, extensionOf, previewKind, splitName, storageUsage, MAX_FILE_BYTES, MAX_ROOM_BYTES } from './files'
 
 describe('checkFile', () => {
   it('admite los formatos de la lista sin distinguir mayúsculas', () => {
@@ -52,7 +52,18 @@ describe('splitName y storageUsage', () => {
   })
 
   it('suma lo usado y no deja el espacio libre en negativo', () => {
-    expect(storageUsage([{ size: 10 }, { size: 20 }]).used).toBe(30)
-    expect(storageUsage([{ size: MAX_ROOM_BYTES + 1 }])).toMatchObject({ free: 0, percent: 100 })
+    expect(storageUsage([{ name: 'a.pdf', size: 10 }, { name: 'b.pdf', size: 20 }]).used).toBe(30)
+    expect(storageUsage([{ name: 'a.pdf', size: MAX_ROOM_BYTES + 1 }])).toMatchObject({ free: 0, percent: 100 })
+  })
+})
+
+describe('categorías', () => {
+  it('reparte por tipo', () => {
+    expect(['a.pdf', 'b.JPG', 'c.webp', 'd.xlsx', 'e.csv'].map(categoryOf)).toEqual(['doc', 'image', 'image', 'sheet', 'sheet'])
+  })
+
+  it('desglosa el espacio y omite los tipos sin ficheros', () => {
+    const { byCategory } = storageUsage([{ name: 'a.png', size: 3 }, { name: 'b.pdf', size: 1 }, { name: 'c.png', size: 2 }])
+    expect(byCategory.map(c => [c.id, c.bytes])).toEqual([['doc', 1], ['image', 5]])
   })
 })

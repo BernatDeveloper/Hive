@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import './files.css'
 import type { RoomFile } from '../../types'
 import { formatRelativeTime } from '../../shared/relativeTime'
-import { ACCEPT, MAX_ROOM_BYTES, extensionOf, formatSize, previewKind, storageUsage } from './files'
+import { ACCEPT, CATEGORIES, MAX_ROOM_BYTES, categoryOf, extensionOf, formatSize, previewKind, storageUsage, type FileCategory } from './files'
 import FileMenu from './FileMenu'
 import RenameForm from './RenameForm'
 import FileViewer from './FileViewer'
@@ -32,7 +32,7 @@ const IconUpload = () => (
 function Summary({ file }: { file: RoomFile }) {
   return (
     <>
-      <span className="files-type" aria-hidden="true">{extensionOf(file.name)}</span>
+      <span className={`files-type files-cat-${categoryOf(file.name)}`} aria-hidden="true">{extensionOf(file.name)}</span>
       <span className="files-info">
         <span className="files-name" title={file.name}>{file.name}</span>
         <span className="files-meta">
@@ -47,63 +47,55 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
   const inputRef = useRef<HTMLInputElement>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<FileCategory | 'all'>('all')
   const usage = storageUsage(files)
   // Si otra persona borra el fichero abierto, el visor se cierra.
   const viewing = files.find(f => f.id === viewingId)
-  const sorted = [...files].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const sorted = files
+    .filter(f => filter === 'all' || categoryOf(f.name) === filter)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
     <div className="files">
+      <div className="files-scroll">
       <div className="files-inner">
-        <button type="button" className="btn-primary files-upload" disabled={!online || progress !== null} onClick={() => inputRef.current?.click()}>
-          <IconUpload /> Subir fichero
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT}
-          multiple
-          hidden
-          onChange={e => {
-            onUpload(Array.from(e.target.files ?? []))
-            e.target.value = '' // permite volver a elegir el mismo
-          }}
-        />
-        <div className="files-storage">
+        <div className={`files-storage${usage.percent >= 90 ? ' is-full' : ''}`}>
+          <div className="files-storage-head">
+            <strong>{formatSize(usage.used)} de {formatSize(MAX_ROOM_BYTES)}</strong>
+            <span className="files-storage-free">quedan {formatSize(usage.free)}</span>
+          </div>
           <div
-            className={`files-storage-bar${usage.percent >= 90 ? ' is-full' : ''}`}
+            className="files-storage-bar"
             role="meter"
             aria-label="Espacio usado en la sala"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(usage.percent)}
           >
-            <span style={{ width: `${usage.percent}%` }} />
+            {usage.byCategory.map(c => <span key={c.id} className={`files-cat-${c.id}`} style={{ width: `${c.percent}%` }} />)}
           </div>
-          <span>{formatSize(usage.used)} de {formatSize(MAX_ROOM_BYTES)} usados · quedan {formatSize(usage.free)}</span>
+          {usage.byCategory.length > 0 && (
+            <ul className="files-legend">
+              {usage.byCategory.map(c => (
+                <li key={c.id} className={`files-cat-${c.id}`}>{c.label} {formatSize(c.bytes)}</li>
+              ))}
+            </ul>
+          )}
         </div>
         <p className="files-hint">
           {online ? 'PDF, PNG, JPG, WebP, XLSX y CSV · máximo 10 MB' : 'Subir ficheros necesita conexión.'}
         </p>
 
-        {progress && (
-          <div className="files-progress" role="status">
-            <span className="files-progress-name">
-              Subiendo {progress.name}{progress.total > 1 && ` (${progress.index} de ${progress.total})`}
-            </span>
-            <progress max={100} value={progress.percent} aria-label={`Subida de ${progress.name}`} />
-          </div>
-        )}
-
-        {errors.length > 0 && (
-          <div className="files-errors" role="alert">
-            <ul>{errors.map(error => <li key={error}>{error}</li>)}</ul>
-            <button type="button" className="btn-ghost" onClick={onClearErrors}>Cerrar</button>
+        {files.length > 0 && (
+          <div className="files-filters" role="group" aria-label="Filtrar por tipo">
+            {[{ id: 'all' as const, label: 'Todos' }, ...CATEGORIES].map(c => (
+              <button key={c.id} type="button" aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>{c.label}</button>
+            ))}
           </div>
         )}
 
         {sorted.length === 0 ? (
-          <p className="files-empty">Todavía no hay ficheros en la sala.</p>
+          <p className="files-empty">{files.length === 0 ? 'Todavía no hay ficheros en la sala.' : 'No hay ficheros de este tipo.'}</p>
         ) : (
           <ul className="files-list">
             {sorted.map(file => (
@@ -136,6 +128,41 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
             ))}
           </ul>
         )}
+      </div>
+      </div>
+
+      <div className="files-dock">
+        {progress && (
+          <div className="files-progress" role="status">
+            <span className="files-progress-name">
+              Subiendo {progress.name}{progress.total > 1 && ` (${progress.index} de ${progress.total})`}
+            </span>
+            <progress max={100} value={progress.percent} aria-label={`Subida de ${progress.name}`} />
+          </div>
+        )}
+
+        {errors.length > 0 && (
+          <div className="files-errors" role="alert">
+            <ul>{errors.map(error => <li key={error}>{error}</li>)}</ul>
+            <button type="button" className="btn-ghost" onClick={onClearErrors}>Cerrar</button>
+          </div>
+        )}
+
+        <button type="button" className="btn-primary files-upload" disabled={!online || progress !== null} onClick={() => inputRef.current?.click()}>
+          <IconUpload /> Subir
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT}
+          multiple
+          hidden
+          onChange={e => {
+            setFilter('all') // que lo subido se vea aunque hubiera un filtro
+            onUpload(Array.from(e.target.files ?? []))
+            e.target.value = '' // permite volver a elegir el mismo
+          }}
+        />
       </div>
 
       {viewing && (

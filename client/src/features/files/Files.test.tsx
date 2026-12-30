@@ -20,6 +20,31 @@ async function render(online: boolean) {
   return { disabled: button.disabled, hint }
 }
 
+const file = (id: string, name: string) => ({
+  id, name, room: 'r', mime: '', size: 1000, created_at: '2026-12-30T08:00:00.000Z', added_by_name: 'Ana', added_by_color: null,
+})
+
+describe('Files filtros', () => {
+  it('muestra solo el tipo elegido', async () => {
+    const el = document.createElement('div')
+    const root = createRoot(el)
+    await act(async () => {
+      root.render(<Files files={[file('1', 'a.pdf'), file('2', 'b.png')]} progress={null} errors={[]} online onClearErrors={noop} onUpload={noop} onLoad={async () => new Blob()} onDownload={noop} onDelete={noop} onRename={noop} />)
+    })
+    const names = () => [...el.querySelectorAll('.files-name')].map(n => n.textContent)
+    const press = (label: string) => act(async () => {
+      [...el.querySelectorAll('button')].find(b => b.textContent === label)!.click()
+    })
+    await press('Imágenes')
+    expect(names()).toEqual(['b.png'])
+    await press('Hojas')
+    expect(el.textContent).toContain('No hay ficheros de este tipo.')
+    await press('Todos')
+    expect(names()).toHaveLength(2)
+    await act(async () => root.unmount())
+  })
+})
+
 describe('Files sin conexión', () => {
   it('desactiva la subida y explica por qué', async () => {
     expect(await render(false)).toEqual({ disabled: true, hint: 'Subir ficheros necesita conexión.' })

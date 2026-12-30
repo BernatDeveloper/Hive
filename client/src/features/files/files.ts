@@ -45,16 +45,34 @@ export function splitName(name: string): [string, string] {
   return dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot)]
 }
 
-export function storageUsage(files: { size: number }[]) {
-  const used = files.reduce((total, f) => total + f.size, 0)
-  const free = Math.max(0, MAX_ROOM_BYTES - used)
-  return { used, free, percent: Math.min(100, (used / MAX_ROOM_BYTES) * 100) }
-}
-
 // Lo que se puede ver dentro de la app. El resto solo se descarga.
 export function previewKind(name: string): 'image' | 'pdf' | 'sheet' | null {
   const ext = extensionOf(name)
   if (ext === 'pdf') return 'pdf'
   if (ext === 'xlsx' || ext === 'csv') return 'sheet'
   return ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'image' : null
+}
+
+export type FileCategory = 'image' | 'doc' | 'sheet'
+
+// En el orden en que salen en los filtros y en la barra de espacio.
+export const CATEGORIES: { id: FileCategory; label: string }[] = [
+  { id: 'doc', label: 'Documentos' },
+  { id: 'image', label: 'Imágenes' },
+  { id: 'sheet', label: 'Hojas' },
+]
+
+export function categoryOf(name: string): FileCategory {
+  const kind = previewKind(name)
+  return kind === 'image' || kind === 'sheet' ? kind : 'doc'
+}
+
+export function storageUsage(files: { name: string; size: number }[]) {
+  const percentOf = (bytes: number) => Math.min(100, (bytes / MAX_ROOM_BYTES) * 100)
+  const used = files.reduce((total, f) => total + f.size, 0)
+  const byCategory = CATEGORIES.map(category => {
+    const bytes = files.reduce((total, f) => (categoryOf(f.name) === category.id ? total + f.size : total), 0)
+    return { ...category, bytes, percent: percentOf(bytes) }
+  }).filter(category => category.bytes > 0)
+  return { used, free: Math.max(0, MAX_ROOM_BYTES - used), percent: percentOf(used), byCategory }
 }
