@@ -3,7 +3,7 @@ import { usePushSync } from '../push/usePushSync'
 import PushPrompt from '../push/PushPrompt'
 import './dashboard.css'
 import { leaveRoom, switchRoom, holdWrites, clearQueue, usePresence } from '../../socket'
-import type { Room, Event, List, ListItem, Note, Bookmark } from '../../types'
+import type { Room, Event, List, ListItem, Note, Bookmark, RoomFile } from '../../types'
 import { readableTextColor } from '../../shared/color'
 import { formatRelativeTime } from '../../shared/relativeTime'
 import ModuleGrid from './ModuleGrid'
@@ -30,6 +30,8 @@ import type { ExpenseData } from '../expenses/useExpenses'
 import Menus from '../menu/Menus'
 import { useMenus } from '../menu/useMenus'
 import type { MenuData } from '../menu/useMenus'
+import Files from '../files/Files'
+import { useFiles } from '../files/useFiles'
 import { useRoomLost } from './useRoomLost'
 import { useUndo } from './useUndo'
 import { useConnection } from '../../socket'
@@ -46,6 +48,7 @@ interface Props {
   initialBookmarks: Bookmark[]
   initialExpenses: ExpenseData
   initialMenu: MenuData
+  initialFiles?: RoomFile[]
   // Enlace llegado desde "Compartir" del sistema: se ofrece guardarlo (con
   // confirmación) en cuanto se entra a la sala. `onSharedHandled` lo consume.
   sharedLink?: SharedLink | null
@@ -97,7 +100,7 @@ const IconInvite = () => (
   </svg>
 )
 
-export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, initialMenu, sharedLink, onSharedHandled, eventTarget, onEventTargetHandled, onLeave, onUpdateRoom }: Props) {
+export default function Dashboard({ room, initialEvents, initialLists, initialListItems, initialNotes, initialBookmarks, initialExpenses, initialMenu, initialFiles, sharedLink, onSharedHandled, eventTarget, onEventTargetHandled, onLeave, onUpdateRoom }: Props) {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
@@ -124,6 +127,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
   const bookmarks = useBookmarks(room.name, initialBookmarks)
   const expenses = useExpenses(room.name, initialExpenses)
   const menu = useMenus(room.name, initialMenu)
+  const files = useFiles(room.name, initialFiles)
   const undo = useUndo(room.name)
   const online = useConnection() === 'connected'
   useRoomLost(room.name, onLeave)
@@ -300,7 +304,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
       <main className="dashboard-main">
         {/* Un fallo al pintar un módulo no se lleva el resto de la sala. */}
         <ErrorBoundary key={activeModule ?? 'grid'} onBack={activeModule === null ? undefined : () => setActiveModule(null)}>
-          {activeModule === null && <ModuleGrid onSelect={setActiveModule} hidden={menu.menus ? [] : ['menu']} notice={!showSettings && <PushPrompt room={room.name} />} />}
+          {activeModule === null && <ModuleGrid onSelect={setActiveModule} hidden={[...(menu.menus ? [] : ['menu' as const]), ...(files.files ? [] : ['files' as const])]} notice={!showSettings && <PushPrompt room={room.name} />} />}
           {activeModule === 'calendar' && (
             <Calendar
               lists={lists.lists}
@@ -381,6 +385,18 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onDelete={(id) => { menu.deleteMenu(id).then(undo.offer) }}
               onActivate={menu.setActive}
               onSetMeal={menu.setMeal}
+            />
+          )}
+          {activeModule === 'files' && files.files && (
+            <Files
+              files={files.files}
+              progress={files.progress}
+              errors={files.errors}
+              online={online}
+              onClearErrors={files.clearErrors}
+              onUpload={files.upload}
+              onDownload={files.download}
+              onDelete={(id) => { files.deleteFile(id).then(undo.offer) }}
             />
           )}
           {activeModule === 'expenses' && (

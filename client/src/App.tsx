@@ -5,7 +5,7 @@ import RoomEntry from './features/auth/RoomEntry'
 import Dashboard from './features/dashboard/Dashboard'
 import { ConnectionBanner, socket, rememberRoom, forgetRoom, clearQueue, holdWrites, switchRoom, getStoredRoom, getStoredRooms, getLastRoom, awaitAuthResponse, buildJoinPayload, isCredentialsRejection } from './socket'
 import { useServiceWorkerUpdate } from './pwa'
-import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson, Menu, MenuMeal } from './types'
+import type { Room, Event, List, ListItem, Note, Bookmark, Expense, ExpenseAccount, ExpenseRecurrence, ExpensePerson, Menu, MenuMeal, RoomFile } from './types'
 import type { ExpenseData } from './features/expenses/useExpenses'
 import type { MenuData } from './features/menu/useMenus'
 import { parseShareParams } from './features/bookmarks/shareTarget'
@@ -30,6 +30,7 @@ interface AccessGranted {
   menus?: Menu[]
   menuMeals?: MenuMeal[]
   activeMenuId?: string | null
+  files?: RoomFile[]
   session_token?: string
 }
 
@@ -43,6 +44,7 @@ export default function App() {
   const [initialBookmarks, setInitialBookmarks] = useState<Bookmark[]>([])
   const [initialExpenses, setInitialExpenses] = useState<ExpenseData>({ expenses: [], people: [] })
   const [initialMenu, setInitialMenu] = useState<MenuData>({ meals: [], activeId: null })
+  const [initialFiles, setInitialFiles] = useState<RoomFile[] | undefined>()
   const [entryNotice, setEntryNotice] = useState<string | null>(null)
   // Enlace que llega desde "Compartir" del sistema (Web Share Target: el
   // manifest abre la app en `/?title=…&text=…&url=…`). Se lee UNA vez al
@@ -158,6 +160,7 @@ export default function App() {
         setInitialBookmarks(p.bookmarks)
         setInitialExpenses({ expenses: p.expenses ?? [], people: p.expensePeople ?? [], accounts: p.expenseAccounts, recurrences: p.expenseRecurrences, personDelete: p.expensePersonDelete })
         setInitialMenu({ menus: p.menus, meals: p.menuMeals ?? [], activeId: p.activeMenuId ?? null })
+        setInitialFiles(p.files)
         setCheckingStoredRoom(false)
       },
       'access-denied': (msg, details) => {
@@ -213,7 +216,7 @@ export default function App() {
             : 'Entra en tu sala para guardar el enlace que has compartido.')}
           noticeTone={entryNotice ? 'error' : 'info'}
           invitedRoom={invitedRoom}
-          onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData, menuData) => {
+          onEnter={(r, ev, lists, listItems, notes, bookmarks, expenseData, menuData, files) => {
             setEntryNotice(null)
             setInvitedRoom(null)
             if (eventTarget && eventTarget.room !== r.name) setEventTarget(null)
@@ -225,6 +228,7 @@ export default function App() {
             setInitialBookmarks(bookmarks)
             setInitialExpenses(expenseData)
             setInitialMenu(menuData)
+            setInitialFiles(files)
           }}
         />
       ) : (
@@ -237,6 +241,7 @@ export default function App() {
           initialBookmarks={initialBookmarks}
           initialExpenses={initialExpenses}
           initialMenu={initialMenu}
+          initialFiles={initialFiles}
           sharedLink={sharedLink}
           onSharedHandled={handleSharedHandled}
           eventTarget={eventTarget?.room === room.name ? eventTarget : null}

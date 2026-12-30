@@ -8,7 +8,7 @@ import { useFlip } from '../../shared/useFlip'
 import { moveId } from '../../shared/order'
 import { loadOrder, moveVisible, saveOrder } from './moduleOrder'
 
-type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses' | 'menu'
+type ModuleId = 'calendar' | 'lists' | 'notes' | 'bookmarks' | 'expenses' | 'menu' | 'files'
 
 interface Module {
   id: ModuleId
@@ -65,6 +65,12 @@ const IconUtensils = () => (
   </svg>
 )
 
+const IconFolder = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+  </svg>
+)
+
 const MODULES: Module[] = [
   { id: 'calendar', icon: <IconCalendar />, title: 'Calendario', description: 'Eventos compartidos en tiempo real' },
   { id: 'lists', icon: <IconCheckSquare />, title: 'Listas', description: 'To-do, compra, planificación…' },
@@ -72,6 +78,7 @@ const MODULES: Module[] = [
   { id: 'bookmarks', icon: <IconBookmark />, title: 'Marcadores', description: 'Tutoriales, productos, artículos…' },
   { id: 'expenses', icon: <IconWallet />, title: 'Gastos', description: 'Control del dinero compartido' },
   { id: 'menu', icon: <IconUtensils />, title: 'Menú', description: 'Qué se come cada día' },
+  { id: 'files', icon: <IconFolder />, title: 'Ficheros', description: 'PDF, fotos y hojas de cálculo' },
 ]
 
 interface Props {

@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <p className="legal-updated">Última actualización: {LAST_UPDATED}</p>
         <p className="legal-lead">
           Hive es una herramienta para organizarte con otras personas en una «sala»: un calendario,
-          listas, notas, marcadores, gastos compartidos y un menú semanal. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
+          listas, notas, marcadores, gastos compartidos, un menú semanal y ficheros. <strong>No hay cuentas ni registro</strong>: se entra con el nombre
           y la contraseña de la sala. Aquí te explicamos, sin rodeos, qué datos se tratan y qué puedes hacer con ellos.
         </p>
 
@@ -52,6 +52,11 @@ export default function PrivacyPage() {
             <strong>Lo que escribes en la sala:</strong> eventos, listas, notas, marcadores (enlaces con su título,
             descripción y etiquetas), los menús semanales (su nombre y los platos de cada día) y gastos (nombre de cada cuenta, descripción, etiqueta, importe, fecha, quién paga y los nombres de las personas
             entre las que se reparte, que pueden ser de gente que no usa la app; también los datos de los gastos que programas para que se repitan; la app no mueve dinero). Lo ven todas las personas que tengan la contraseña de la sala.
+          </li>
+          <li>
+            <strong>Los ficheros que subes:</strong> el contenido tal cual (incluidos los datos que lleve dentro, como
+            la ubicación de una foto), su nombre, tipo, tamaño, fecha y quién lo subió. Los puede descargar y borrar
+            cualquiera que tenga la contraseña de la sala.
           </li>
           <li>
             <strong>Tu identidad ligera:</strong> el nombre y el color que eliges tú mismo (puede ser un apodo). Se
@@ -128,7 +133,8 @@ export default function PrivacyPage() {
           <li>Los eventos que terminaron hace <strong>más de 3 años</strong> se eliminan solos.</li>
           <li>
             Se hacen copias de seguridad diarias y se guardan las últimas 14: lo que borres puede seguir en una copia
-            hasta unas dos semanas.
+            hasta unas dos semanas. <strong>Los ficheros no entran en las copias de seguridad</strong>: guarda el
+            original, porque si se pierden no se pueden recuperar.
           </li>
           <li>Al borrar un elemento hay unos segundos para deshacerlo; pasado ese plazo se descarta.</li>
         </ul>

@@ -57,7 +57,7 @@ export async function joinRoom(page: Page, room: string, who: string, password =
   await submit(page, [room, password])
 }
 
-export async function openModule(page: Page, name: 'Listas' | 'Notas' | 'Marcadores' | 'Menú') {
+export async function openModule(page: Page, name: 'Listas' | 'Notas' | 'Marcadores' | 'Menú' | 'Ficheros') {
   await page.getByText(name, { exact: true }).click()
 }
 

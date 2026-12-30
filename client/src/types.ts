@@ -203,3 +203,15 @@ export interface MenuMeal {
   last_editor_name: string | null
   last_editor_color: string | null
 }
+
+// Metadatos de un fichero de la sala; el contenido se pide por HTTP.
+export interface RoomFile {
+  id: string
+  room: string
+  name: string
+  mime: string
+  size: number
+  created_at: string
+  added_by_name: string | null
+  added_by_color: string | null
+}
