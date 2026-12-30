@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // Build "legacy": la normal exige navegadores muy recientes.
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -13,12 +13,13 @@ const MAX_CANVAS_PIXELS = 16_000_000
 interface Props {
   blob: Blob
   zoom: number
+  page: number
+  onPages: (pages: number) => void
   onError: () => void
 }
 
-export default function PdfView({ blob, zoom, onError }: Props) {
+export default function PdfView({ blob, zoom, page, onPages, onError }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
-  const [page, setPage] = useState(1)
   const [ref, width] = useElementWidth()
   const holder = useRef<HTMLDivElement>(null)
   const onErrorRef = useRef(onError)
@@ -39,19 +40,30 @@ export default function PdfView({ blob, zoom, onError }: Props) {
         standardFontDataUrl: '/pdfjs/standard_fonts/',
       })
       const loaded = await task.promise
-      if (!cancelled) setDoc(loaded)
+      if (cancelled) return
+      setDoc(loaded)
+      onPages(loaded.numPages)
     }).catch(() => { if (!cancelled) onErrorRef.current() })
     return () => {
       cancelled = true
       task?.destroy()
     }
-  }, [blob])
+  }, [blob, onPages])
+
+  // Al hacer zoom se estira al momento lo ya pintado; luego se repinta nítido.
+  useLayoutEffect(() => {
+    const canvas = holder.current?.querySelector('canvas')
+    if (canvas && width) canvas.style.width = `${Math.floor(width * zoom)}px`
+  }, [width, zoom])
+
+  useEffect(() => { holder.current?.parentElement?.scrollTo(0, 0) }, [page])
 
   useEffect(() => {
     if (!doc || !width) return
     let cancelled = false
     let render: RenderTask | undefined
-    doc.getPage(page).then(async current => {
+    // Con una espera corta: al pellizcar, el zoom cambia en cada fotograma.
+    const timer = setTimeout(() => doc.getPage(page).then(async current => {
       if (cancelled) return
       const scale = (width * zoom) / current.getViewport({ scale: 1 }).width
       const viewport = current.getViewport({ scale })
@@ -65,30 +77,17 @@ export default function PdfView({ blob, zoom, onError }: Props) {
       render = current.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] })
       await render.promise
       if (!cancelled) holder.current?.replaceChildren(canvas)
-    }).catch(() => { if (!cancelled) onErrorRef.current() })
+    }).catch(() => { if (!cancelled) onErrorRef.current() }), 100)
     return () => {
       cancelled = true
+      clearTimeout(timer)
       render?.cancel()
     }
   }, [doc, page, width, zoom])
 
-  function turn(next: number) {
-    setPage(next)
-    holder.current?.parentElement?.scrollTo(0, 0)
-  }
-
   return (
-    <>
-      <div className="viewer-body" ref={ref}>
-        <div ref={holder} />
-      </div>
-      {doc && doc.numPages > 1 && (
-        <nav className="viewer-pages" aria-label="Páginas">
-          <button type="button" className="btn-ghost viewer-button" onClick={() => turn(page - 1)} disabled={page === 1} aria-label="Página anterior">‹</button>
-          <span>{page} / {doc.numPages}</span>
-          <button type="button" className="btn-ghost viewer-button" onClick={() => turn(page + 1)} disabled={page === doc.numPages} aria-label="Página siguiente">›</button>
-        </nav>
-      )}
-    </>
+    <div className="viewer-body" ref={ref}>
+      <div ref={holder} />
+    </div>
   )
 }
