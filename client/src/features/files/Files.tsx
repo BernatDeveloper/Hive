@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import './files.css'
 import type { RoomFile } from '../../types'
 import { formatRelativeTime } from '../../shared/relativeTime'
-import { ACCEPT, extensionOf, formatSize } from './files'
+import { ACCEPT, extensionOf, formatSize, previewKind } from './files'
+import FileViewer from './FileViewer'
 import type { UploadProgress } from './useFiles'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   online: boolean
   onClearErrors: () => void
   onUpload: (files: File[]) => void
+  onLoad: (file: RoomFile) => Promise<Blob>
   onDownload: (file: RoomFile) => void
   onDelete: (id: string) => void
 }
@@ -39,8 +41,25 @@ const IconTrash = () => (
   </svg>
 )
 
-export default function Files({ files, progress, errors, online, onClearErrors, onUpload, onDownload, onDelete }: Props) {
+function Summary({ file }: { file: RoomFile }) {
+  return (
+    <>
+      <span className="files-type" aria-hidden="true">{extensionOf(file.name)}</span>
+      <span className="files-info">
+        <span className="files-name">{file.name}</span>
+        <span className="files-meta">
+          {formatSize(file.size)} · {file.added_by_name ?? 'Invitado'} · {formatRelativeTime(file.created_at)}
+        </span>
+      </span>
+    </>
+  )
+}
+
+export default function Files({ files, progress, errors, online, onClearErrors, onUpload, onLoad, onDownload, onDelete }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  // Si otra persona borra el fichero abierto, el visor se cierra.
+  const viewing = files.find(f => f.id === viewingId)
   const sorted = [...files].sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
@@ -86,13 +105,13 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
           <ul className="files-list">
             {sorted.map(file => (
               <li key={file.id} className="files-row">
-                <span className="files-type" aria-hidden="true">{extensionOf(file.name)}</span>
-                <span className="files-info">
-                  <span className="files-name">{file.name}</span>
-                  <span className="files-meta">
-                    {formatSize(file.size)} · {file.added_by_name ?? 'Invitado'} · {formatRelativeTime(file.created_at)}
-                  </span>
-                </span>
+                {previewKind(file.name) ? (
+                  <button type="button" className="files-open" onClick={() => setViewingId(file.id)} disabled={!online} aria-label={`Ver ${file.name}`}>
+                    <Summary file={file} />
+                  </button>
+                ) : (
+                  <span className="files-open"><Summary file={file} /></span>
+                )}
                 <button type="button" className="btn-ghost files-action" onClick={() => onDownload(file)} disabled={!online} aria-label={`Descargar ${file.name}`}>
                   <IconDownload />
                 </button>
@@ -104,6 +123,10 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
           </ul>
         )}
       </div>
+
+      {viewing && (
+        <FileViewer key={viewing.id} file={viewing} onLoad={onLoad} onDownload={onDownload} onClose={() => setViewingId(null)} />
+      )}
     </div>
   )
 }

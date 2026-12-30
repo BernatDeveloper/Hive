@@ -63,3 +63,62 @@
 
 .files-action { width: 44px; height: 44px; padding: 0; flex-shrink: 0; }
 .files-action:disabled { opacity: 0.45; cursor: default; }
+
+.files-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+button.files-open {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.files-open:disabled { cursor: default; }
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.viewer-bar,
+.viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--surface);
+}
+.viewer-bar { border-bottom: 1px solid var(--border); padding-top: max(0.35rem, env(safe-area-inset-top)); }
+.viewer-pages { justify-content: center; border-top: 1px solid var(--border); padding-bottom: max(0.35rem, env(safe-area-inset-bottom)); }
+
+.viewer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.viewer-button { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; flex-shrink: 0; }
+.viewer-button:disabled { opacity: 0.35; cursor: default; }
+.viewer-download { min-height: 44px; padding: 0 0.5rem; font-size: 0.85rem; }
+
+.viewer-body { flex: 1; min-height: 0; overflow: auto; padding: 0.5rem; }
+/* Centrado que no corta el lado izquierdo al ampliar. */
+.viewer-page { display: block; margin: 0 auto; height: auto; background: #fff; }
+
+.viewer-message { flex: 1; padding: 2rem 1rem; text-align: center; color: var(--muted); }

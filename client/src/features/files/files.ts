@@ -36,3 +36,10 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`
 }
+
+// Lo que se puede ver dentro de la app. El resto solo se descarga.
+export function previewKind(name: string): 'image' | 'pdf' | null {
+  const ext = extensionOf(name)
+  if (ext === 'pdf') return 'pdf'
+  return ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'image' : null
+}
