@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkFile, errorMessage, formatSize, extensionOf, previewKind, MAX_FILE_BYTES } from './files'
+import { checkFile, errorMessage, formatSize, extensionOf, previewKind, splitName, storageUsage, MAX_FILE_BYTES, MAX_ROOM_BYTES } from './files'
 
 describe('checkFile', () => {
   it('admite los formatos de la lista sin distinguir mayúsculas', () => {
@@ -42,5 +42,17 @@ describe('previewKind', () => {
     expect(previewKind('a.XLSX')).toBe('sheet')
     expect(previewKind('a.csv')).toBe('sheet')
     expect(previewKind('a.docx')).toBeNull()
+  })
+})
+
+describe('splitName y storageUsage', () => {
+  it('separa la extensión por el último punto', () => {
+    expect(splitName('informe.final.PDF')).toEqual(['informe.final', '.PDF'])
+    expect(splitName('sin')).toEqual(['sin', ''])
+  })
+
+  it('suma lo usado y no deja el espacio libre en negativo', () => {
+    expect(storageUsage([{ size: 10 }, { size: 20 }]).used).toBe(30)
+    expect(storageUsage([{ size: MAX_ROOM_BYTES + 1 }])).toMatchObject({ free: 0, percent: 100 })
   })
 })

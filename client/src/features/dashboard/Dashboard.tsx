@@ -398,6 +398,7 @@ export default function Dashboard({ room, initialEvents, initialLists, initialLi
               onLoad={files.load}
               onDownload={files.download}
               onDelete={(id) => { files.deleteFile(id).then(undo.offer) }}
+              onRename={files.renameFile}
             />
           )}
           {activeModule === 'expenses' && (

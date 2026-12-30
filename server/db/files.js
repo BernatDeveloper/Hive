@@ -18,6 +18,7 @@ export function restoreFile(row) {
   return row
 }
 
+export const renameFile = (id, name) => db.prepare('UPDATE file SET name = ? WHERE id = ?').run(name, id)
 export const getFiles = room => db.prepare('SELECT * FROM file WHERE room = ? ORDER BY created_at DESC, rowid DESC').all(room)
 export const getFile = id => db.prepare('SELECT * FROM file WHERE id = ?').get(id)
 export const getFileIds = () => db.prepare('SELECT id FROM file').all().map(r => r.id)

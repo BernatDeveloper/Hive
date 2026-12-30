@@ -224,6 +224,20 @@ test('no se puede borrar el fichero de otra sala', async () => {
   assert.equal((await files(a)).length, 1)
 })
 
+test('renombrar: avisa a la sala, sin cambiar la extensión ni tocar otras salas', async () => {
+  const r = await room()
+  const other = await room()
+  const { body } = await upload(r, 'a.pdf', PDF)
+
+  const updated = once(r.s, 'file-updated')
+  other.s.emit('rename-file', { room: other.name, id: body.id, name: 'ajeno.pdf' })
+  for (const name of ['b.png', '.pdf', 'sin extension', 42]) r.s.emit('rename-file', { room: r.name, id: body.id, name })
+  r.s.emit('rename-file', { room: r.name, id: body.id, name: '../ruta/Factura año.PDF' })
+  // Solo la última es válida.
+  assert.deepEqual(await updated, { ...body, name: 'Factura año.PDF' })
+  assert.deepEqual((await files(r)).map(f => f.name), ['Factura año.PDF'])
+})
+
 test('la limpieza borra huérfanos y restos de subidas', async () => {
   const r = await room()
   const { body } = await upload(r, 'a.pdf', PDF)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { socket, emitWriteAck, getSessionToken, SERVER_URL } from '../../socket'
+import { socket, emitWrite, emitWriteAck, getSessionToken, SERVER_URL } from '../../socket'
 import type { RoomFile, UndoOffer } from '../../types'
 import { getIdentity } from '../identity/identity'
 import { checkFile, errorMessage } from './files'
@@ -35,16 +35,19 @@ export function useFiles(room: string, initial: RoomFile[] | undefined) {
     left.current = false
     function onCreated(file: RoomFile) { setFiles(prev => upsert(prev ?? [], file)) }
     function onDeleted(id: string) { setFiles(prev => prev?.filter(f => f.id !== id)) }
+    function onUpdated(file: RoomFile) { setFiles(prev => prev?.map(f => f.id === file.id ? file : f)) }
     function onError(payload: { message: string }) { setErrors([payload.message]) }
     function onGranted(payload: { files?: RoomFile[] }) { setFiles(payload.files) }
 
     socket.on('file-created', onCreated)
     socket.on('file-deleted', onDeleted)
+    socket.on('file-updated', onUpdated)
     socket.on('file-error', onError)
     socket.on('access-granted', onGranted)
     return () => {
       socket.off('file-created', onCreated)
       socket.off('file-deleted', onDeleted)
+      socket.off('file-updated', onUpdated)
       socket.off('file-error', onError)
       socket.off('access-granted', onGranted)
       // Al salir de la sala se corta lo que se estuviera subiendo.
@@ -130,6 +133,10 @@ export function useFiles(room: string, initial: RoomFile[] | undefined) {
     upload,
     load,
     download,
+    renameFile: (id: string, name: string) => {
+      setFiles(prev => prev?.map(f => f.id === id ? { ...f, name } : f))
+      emitWrite('rename-file', { room, id, name })
+    },
     deleteFile: (id: string): Promise<UndoOffer> => emitWriteAck<UndoOffer>('delete-file', { room, id }, {}),
   }
 }

@@ -12,7 +12,7 @@ async function render(online: boolean) {
   const el = document.createElement('div')
   const root = createRoot(el)
   await act(async () => {
-    root.render(<Files files={[]} progress={null} errors={[]} online={online} onClearErrors={noop} onUpload={noop} onLoad={async () => new Blob()} onDownload={noop} onDelete={noop} />)
+    root.render(<Files files={[]} progress={null} errors={[]} online={online} onClearErrors={noop} onUpload={noop} onLoad={async () => new Blob()} onDownload={noop} onDelete={noop} onRename={noop} />)
   })
   const button = el.querySelector<HTMLButtonElement>('.files-upload')!
   const hint = el.querySelector('.files-hint')!.textContent
