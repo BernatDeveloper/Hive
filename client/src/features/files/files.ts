@@ -38,8 +38,9 @@ export function formatSize(bytes: number): string {
 }
 
 // Lo que se puede ver dentro de la app. El resto solo se descarga.
-export function previewKind(name: string): 'image' | 'pdf' | null {
+export function previewKind(name: string): 'image' | 'pdf' | 'sheet' | null {
   const ext = extensionOf(name)
   if (ext === 'pdf') return 'pdf'
+  if (ext === 'xlsx' || ext === 'csv') return 'sheet'
   return ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'image' : null
 }
