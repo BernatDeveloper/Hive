@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises'
 import { randomUUID } from 'node:crypto'
 import { useSession, insertFile, getFile, roomFileBytes, totalFileBytes, countInRoom } from '../db/index.js'
 import { detectType } from '../services/fileType.js'
+import { cleanName } from '../services/fileName.js'
 import { ensureFilesDir, filePath, partPath, removeFile, uploads, pendingFiles } from '../services/fileStore.js'
 import { createRateLimiter } from '../lib/rateLimit.js'
 import { LIMITS } from '../config/limits.js'
@@ -15,8 +16,6 @@ import { ipOf } from './ip.js'
 // mensaje. Autenticación: `X-Room` (URI-encoded) + el token de sesión en
 // `Authorization`, nunca en la URL.
 
-const MAX_NAME = 200
-
 function decode(value) {
   if (typeof value !== 'string') return ''
   try { return decodeURIComponent(value) } catch { return '' }
@@ -27,15 +26,6 @@ function authorizedRoom(req) {
   const room = decode(req.headers['x-room'])
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
   return str(room, MAX.roomName) && str(token, MAX.token) && useSession(room, token) ? room : null
-}
-
-// Sin ruta ni caracteres de control, conservando la extensión si hay que recortar.
-function cleanName(raw) {
-  const name = decode(raw).split(/[/\\]/).pop().replace(/\p{Cc}/gu, '').trim()
-  if (name.length <= MAX_NAME) return name
-  const dot = name.lastIndexOf('.')
-  const ext = dot > 0 ? name.slice(dot).slice(0, 10) : ''
-  return name.slice(0, MAX_NAME - ext.length) + ext
 }
 
 // Lo que ocupa (o va a ocupar) disco: filas, borrados aún deshacibles y subidas en curso.
@@ -77,7 +67,7 @@ async function upload(checkRate, req, res) {
   // Node no deja que el cuerpo pase del Content-Length declarado.
   const size = Number(req.headers['content-length'] ?? NaN)
   if (!Number.isInteger(size)) return reject(req, res, 411, 'length-required')
-  const name = cleanName(req.headers['x-file-name'])
+  const name = cleanName(decode(req.headers['x-file-name']))
   if (!name) return reject(req, res, 415, 'type-not-allowed')
   const refused = quotaError(room, size)
   if (refused) return reject(req, res, ...refused)

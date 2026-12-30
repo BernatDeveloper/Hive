@@ -25,13 +25,22 @@ test('subir, verlo en otro dispositivo, descargar, borrar y deshacer', async ({ 
   await expect(beto.locator('.files-meta')).toContainText('Ana')
 
   const downloading = beto.waitForEvent('download')
-  await beto.getByRole('button', { name: 'Descargar Menú del año.pdf' }).click()
+  await beto.getByRole('button', { name: 'Acciones de Menú del año.pdf' }).click()
+  await beto.getByRole('menuitem', { name: 'Descargar' }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toBe('Menú del año.pdf')
   expect(await readFile(await download.path())).toEqual(PDF)
 
-  await beto.getByRole('button', { name: 'Eliminar Menú del año.pdf' }).click()
+  await beto.getByRole('button', { name: 'Acciones de Menú del año.pdf' }).click()
+  await beto.getByRole('menuitem', { name: 'Cambiar nombre' }).click()
+  await beto.getByRole('textbox', { name: 'Nombre del fichero' }).fill('Menú de Navidad')
+  await beto.getByRole('button', { name: 'Guardar' }).click()
+  await expect(ana.locator('.files-name')).toHaveText(['Menú de Navidad.pdf'])
+  await expect(ana.getByRole('meter', { name: 'Espacio usado en la sala' })).toBeVisible()
+
+  await beto.getByRole('button', { name: 'Acciones de Menú de Navidad.pdf' }).click()
+  await beto.getByRole('menuitem', { name: 'Eliminar' }).click()
   await expect(ana.locator('.files-row')).toHaveCount(0)
   await beto.getByRole('button', { name: 'Deshacer' }).click()
-  await expect(ana.locator('.files-name')).toHaveText(['Menú del año.pdf'])
+  await expect(ana.locator('.files-name')).toHaveText(['Menú de Navidad.pdf'])
 })

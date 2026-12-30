@@ -2,7 +2,9 @@ import { useRef, useState } from 'react'
 import './files.css'
 import type { RoomFile } from '../../types'
 import { formatRelativeTime } from '../../shared/relativeTime'
-import { ACCEPT, extensionOf, formatSize, previewKind } from './files'
+import { ACCEPT, CATEGORIES, MAX_ROOM_BYTES, categoryOf, extensionOf, formatSize, previewKind, storageUsage, type FileCategory } from './files'
+import FileMenu from './FileMenu'
+import RenameForm from './RenameForm'
 import FileViewer from './FileViewer'
 import type { UploadProgress } from './useFiles'
 
@@ -16,6 +18,7 @@ interface Props {
   onLoad: (file: RoomFile) => Promise<Blob>
   onDownload: (file: RoomFile) => void
   onDelete: (id: string) => void
+  onRename: (id: string, name: string) => void
 }
 
 const IconUpload = () => (
@@ -26,27 +29,12 @@ const IconUpload = () => (
   </svg>
 )
 
-const IconDownload = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-    <polyline points="7 10 12 15 17 10"/>
-    <line x1="12" y1="15" x2="12" y2="3"/>
-  </svg>
-)
-
-const IconTrash = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="3 6 5 6 21 6"/>
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-  </svg>
-)
-
 function Summary({ file }: { file: RoomFile }) {
   return (
     <>
-      <span className="files-type" aria-hidden="true">{extensionOf(file.name)}</span>
+      <span className={`files-type files-cat-${categoryOf(file.name)}`} aria-hidden="true">{extensionOf(file.name)}</span>
       <span className="files-info">
-        <span className="files-name">{file.name}</span>
+        <span className="files-name" title={file.name}>{file.name}</span>
         <span className="files-meta">
           {formatSize(file.size)} · {file.added_by_name ?? 'Invitado'} · {formatRelativeTime(file.created_at)}
         </span>
@@ -55,34 +43,95 @@ function Summary({ file }: { file: RoomFile }) {
   )
 }
 
-export default function Files({ files, progress, errors, online, onClearErrors, onUpload, onLoad, onDownload, onDelete }: Props) {
+export default function Files({ files, progress, errors, online, onClearErrors, onUpload, onLoad, onDownload, onDelete, onRename }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [filter, setFilter] = useState<FileCategory | 'all'>('all')
+  const usage = storageUsage(files)
   // Si otra persona borra el fichero abierto, el visor se cierra.
   const viewing = files.find(f => f.id === viewingId)
-  const sorted = [...files].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const sorted = files
+    .filter(f => filter === 'all' || categoryOf(f.name) === filter)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
     <div className="files">
+      <div className="files-scroll">
       <div className="files-inner">
-        <button type="button" className="btn-primary files-upload" disabled={!online || progress !== null} onClick={() => inputRef.current?.click()}>
-          <IconUpload /> Subir fichero
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT}
-          multiple
-          hidden
-          onChange={e => {
-            onUpload(Array.from(e.target.files ?? []))
-            e.target.value = '' // permite volver a elegir el mismo
-          }}
-        />
+        <div className={`files-storage${usage.percent >= 90 ? ' is-full' : ''}`}>
+          <div className="files-storage-head">
+            <strong>{formatSize(usage.used)} de {formatSize(MAX_ROOM_BYTES)}</strong>
+            <span className="files-storage-free">quedan {formatSize(usage.free)}</span>
+          </div>
+          <div
+            className="files-storage-bar"
+            role="meter"
+            aria-label="Espacio usado en la sala"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(usage.percent)}
+          >
+            {usage.byCategory.map(c => <span key={c.id} className={`files-cat-${c.id}`} style={{ width: `${c.percent}%` }} />)}
+          </div>
+          {usage.byCategory.length > 0 && (
+            <ul className="files-legend">
+              {usage.byCategory.map(c => (
+                <li key={c.id} className={`files-cat-${c.id}`}>{c.label} {formatSize(c.bytes)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
         <p className="files-hint">
           {online ? 'PDF, PNG, JPG, WebP, XLSX y CSV · máximo 10 MB' : 'Subir ficheros necesita conexión.'}
         </p>
 
+        {files.length > 0 && (
+          <div className="files-filters" role="group" aria-label="Filtrar por tipo">
+            {[{ id: 'all' as const, label: 'Todos' }, ...CATEGORIES].map(c => (
+              <button key={c.id} type="button" aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>{c.label}</button>
+            ))}
+          </div>
+        )}
+
+        {sorted.length === 0 ? (
+          <p className="files-empty">{files.length === 0 ? 'Todavía no hay ficheros en la sala.' : 'No hay ficheros de este tipo.'}</p>
+        ) : (
+          <ul className="files-list">
+            {sorted.map(file => (
+              <li key={file.id} className="files-row">
+                {renamingId === file.id ? (
+                  <RenameForm
+                    name={file.name}
+                    onCancel={() => setRenamingId(null)}
+                    onSave={name => { onRename(file.id, name); setRenamingId(null) }}
+                  />
+                ) : (
+                  <>
+                    {previewKind(file.name) ? (
+                      <button type="button" className="files-open" onClick={() => setViewingId(file.id)} disabled={!online} aria-label={`Ver ${file.name}`}>
+                        <Summary file={file} />
+                      </button>
+                    ) : (
+                      <span className="files-open"><Summary file={file} /></span>
+                    )}
+                    <FileMenu
+                      name={file.name}
+                      online={online}
+                      onRename={() => setRenamingId(file.id)}
+                      onDownload={() => onDownload(file)}
+                      onDelete={() => onDelete(file.id)}
+                    />
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      </div>
+
+      <div className="files-dock">
         {progress && (
           <div className="files-progress" role="status">
             <span className="files-progress-name">
@@ -99,29 +148,21 @@ export default function Files({ files, progress, errors, online, onClearErrors, 
           </div>
         )}
 
-        {sorted.length === 0 ? (
-          <p className="files-empty">Todavía no hay ficheros en la sala.</p>
-        ) : (
-          <ul className="files-list">
-            {sorted.map(file => (
-              <li key={file.id} className="files-row">
-                {previewKind(file.name) ? (
-                  <button type="button" className="files-open" onClick={() => setViewingId(file.id)} disabled={!online} aria-label={`Ver ${file.name}`}>
-                    <Summary file={file} />
-                  </button>
-                ) : (
-                  <span className="files-open"><Summary file={file} /></span>
-                )}
-                <button type="button" className="btn-ghost files-action" onClick={() => onDownload(file)} disabled={!online} aria-label={`Descargar ${file.name}`}>
-                  <IconDownload />
-                </button>
-                <button type="button" className="btn-ghost files-action" onClick={() => onDelete(file.id)} aria-label={`Eliminar ${file.name}`}>
-                  <IconTrash />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <button type="button" className="btn-primary files-upload" disabled={!online || progress !== null} onClick={() => inputRef.current?.click()}>
+          <IconUpload /> Subir
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT}
+          multiple
+          hidden
+          onChange={e => {
+            setFilter('all') // que lo subido se vea aunque hubiera un filtro
+            onUpload(Array.from(e.target.files ?? []))
+            e.target.value = '' // permite volver a elegir el mismo
+          }}
+        />
       </div>
 
       {viewing && (
