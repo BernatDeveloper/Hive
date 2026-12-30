@@ -51,9 +51,9 @@ node node_modules/.pnpm/prebuild-install@*/node_modules/prebuild-install/bin.js 
 ## Arquitectura general
 
 - Acceso por sala: nombre custom + contraseña obligatoria. Salas **nuevas**: mínimo 8 chars, validado en cliente (`CreateRoomForm` + indicador de fortaleza) y en servidor (`MIN_PASSWORD` en `sockets/validate.js`). `join-room` no re-valida longitud (salas antiguas con contraseñas cortas siguen funcionando)
-- Toda la sincronización es por Socket.io (no REST para datos de app; solo existe `GET /health`)
+- Toda la sincronización es por Socket.io (no REST para datos de app). Las únicas rutas HTTP son `GET /health` y las de subir/descargar ficheros (ver "Ficheros")
 - SQLite guarda los datos en `server/hive.db`
-- Limpieza automática (`server/services/cleanup.js`, `startCleanupScheduler`, al arrancar y cada 24h): salas sin **ninguna** actividad (evento/ítem/nota/marcador/gasto/menú) en más de **2 años** se eliminan; eventos cuyo `end` quedó hace más de **3 años** se borran fila a fila (nunca por `recurrence_id`, para no arrastrar instancias futuras de una serie con historial viejo)
+- Limpieza automática (`server/services/cleanup.js`, `startCleanupScheduler`, al arrancar y cada 24h): salas sin **ninguna** actividad (evento/ítem/nota/marcador/gasto/menú/fichero) en más de **2 años** se eliminan; eventos cuyo `end` quedó hace más de **3 años** se borran fila a fila (nunca por `recurrence_id`, para no arrastrar instancias futuras de una serie con historial viejo)
 - Backup automático (`server/services/backup.js`, `startBackupScheduler`, al arrancar y cada 24h): `VACUUM INTO` a `backups/hive-YYYY-MM-DD.db` (ruta configurable con `BACKUP_DIR`), conserva las últimas 14 copias
 - Apagado ordenado: `SIGTERM`/`SIGINT` cierran `io` (que cierra el HTTP server), hacen `wal_checkpoint(TRUNCATE)` y `db.close()` (`closeDb()` en `db/index.js`) antes de salir, con un timeout de guardia de 5s. Una `uncaughtException` se registra, cierra la base de datos y sale con código 1 (`lib/crash.js`) para que la plataforma reinicie; los temporizadores deben capturar sus errores
 - CORS de Socket.io (`server/config/cors.js`): fuera de producción acepta cualquier puerto de `localhost`/`127.0.0.1` **y de las IPs de red local** (192.168/16, 10/8, 172.16/12 — `isLocalDevHost`: así se prueba desde el móvil por `http://<ip-del-pc>:5173`); con `NODE_ENV=production` **solo** los orígenes de `CLIENT_ORIGIN`. `CLIENT_ORIGIN` admite varios separados por comas y se normaliza con `URL.origin` (una barra final o una ruta se ignoran; solo http/https). **Ya no se acepta cualquier `*.vercel.app`**: cualquiera puede publicar una página ahí que abriría conexiones a este servidor desde el navegador de un visitante; los dominios de Vercel (producción o previews) se listan explícitamente en `CLIENT_ORIGIN`. Si falta en producción, el servidor avisa en el log al arrancar. **CORS no protege las conexiones WebSocket** (el navegador no lo aplica a `ws://`): por eso `allowRequest` (`http/io.js`) comprueba también la cabecera `Origin` antes de crear la sesión y rechaza los orígenes no permitidos (sin cabecera `Origin` = cliente que no es un navegador: pasa, como con CORS). Un origen no permitido en HTTP simplemente no recibe cabeceras CORS (`corsOrigin` devuelve `false`, no un `Error`, que acababa en un 500 con traza en el log) Comprobador testeable: `createOriginChecker` / `parseOrigins` (`config/cors.test.js`)
@@ -206,6 +206,14 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 - `menu_meal`: PK `(menu_id, weekday, slot)`, texto ≤200; gana la última escritura
 - `room.active_menu_id`: el menú que se está siguiendo, o null
 
+### Ficheros: `file` (servidor listo; aún sin interfaz)
+- Metadatos en `file` (`id`, `room`, `name`, `mime`, `size`, `created_at`, `added_by_name/color`); el contenido en disco, en `FILES_DIR` (por defecto `files/` junto a `DB_PATH`), con el UUID como nombre. **No entran en las copias de seguridad**
+- `POST /files` (cuerpo = el fichero) y `GET /files/:id` (`http/files.js`). Cabeceras: `X-Room` (URI-encoded), `Authorization: Bearer <token de sesión>`; al subir, `X-File-Name` (URI-encoded), `X-Editor-Name` (URI-encoded), `X-Editor-Color`. Exige `Content-Length`. La descarga va como adjunto y `no-store`
+- Formatos (extensión y contenido deben coincidir, `services/fileType.js`): PDF, PNG, JPG, WebP, XLSX, CSV
+- Límites (`LIMITS`): 10 MB por fichero, 200 MB y 500 ficheros por sala, 2 GB en total, 30 subidas/min por IP. Cuentan las subidas en curso y los borrados aún deshacibles
+- Errores `{ error }`: `unauthorized` 401, `length-required` 411, `file-too-large` 413, `type-not-allowed` 415, `room-full` / `too-many-files` 409, `server-full` 507, `too-many-requests` 429
+- `services/fileStore.js`: al arrancar y cada hora borra lo que no tiene fila (salas eliminadas, borrados cortados por un reinicio, temporales)
+
 ## Eventos Socket.io
 
 | Client emits | Payload | Server responds |
@@ -258,6 +266,7 @@ No existe columna `category`: se eliminó por completo (el color es el único ej
 | `create-expense-account` | `{ room, name, person_ids }` | `expense-account-created` + **ack** `{ status: 'ok', account }`. Nombre ≤60; al menos una persona no archivada |
 | `update-expense-account` | `{ room, id, name?, closed?, person_ids? }` | `expense-account-updated` + **ack** `ok` / `not-found` / `invalid` |
 | `delete-expense-account` | `{ room, id }` | `expense-account-deleted` (`id`; el cliente quita también sus gastos) + ack `{ undoToken, label }`. Deshacer re-emite la cuenta y sus gastos |
+| `delete-file` | `{ room, id }` | `file-deleted` (`id`) + ack `{ undoToken, label }`; el contenido se borra del disco al caducar el deshacer. Las altas (por HTTP) difunden `file-created` |
 | `undo-delete` | `{ room, token }` | re-inserta lo borrado y difunde su `*-created`; ack `{ ok, expired? }` |
 | `get-presence` | `—` | `presence` (`{ people: { name, color, online, last_seen_at }[] }`) al emisor |
 | `update-identity` | `{ name, identity: { name, color } }` | `presence` (room broadcast, mismo formato que `get-presence`). Refresca en vivo el nombre/color de este socket en la sala (MEJORAS-3) y, si entró con `device_id`, su fila de `room_member` — no toca `last_editor_*` de eventos/notas (esos son históricos a propósito) |
@@ -292,6 +301,7 @@ socket (`sockets/presence.js`).
   menus: Menu[]
   menuMeals: MenuMeal[]
   activeMenuId: string | null
+  files: FileMeta[]   // { id, room, name, mime, size, created_at, added_by_name, added_by_color }
   session_token?: string   // solo al entrar con contraseña
 }
 ```

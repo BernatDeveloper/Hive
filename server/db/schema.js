@@ -27,6 +27,21 @@ export function createSchema() {
   `)
   db.exec('CREATE INDEX IF NOT EXISTS idx_room_session_device ON room_session (room, device_id)')
 
+  // Ficheros subidos: aquí los datos, el contenido en disco (services/fileStore.js).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS file (
+      id TEXT PRIMARY KEY,
+      room TEXT NOT NULL REFERENCES room(name) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      added_by_name TEXT,
+      added_by_color TEXT
+    )
+  `)
+  db.exec('CREATE INDEX IF NOT EXISTS idx_file_room ON file(room)')
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS room_style (
       room TEXT PRIMARY KEY REFERENCES room(name) ON DELETE CASCADE,

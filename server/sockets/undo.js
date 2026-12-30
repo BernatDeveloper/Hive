@@ -1,6 +1,6 @@
 import {
   restoreEvents, restoreList, restoreListItem, restoreNote, restoreBookmark, restoreBookmarkTags, setListAttribution,
-  restoreExpense, restoreExpenseAccount, restoreRecurrence, restoreMenu,
+  restoreExpense, restoreExpenseAccount, restoreRecurrence, restoreMenu, restoreFile,
 } from '../db/index.js'
 import { pop } from '../services/undo.js'
 import { broadcast } from './helpers.js'
@@ -56,6 +56,8 @@ export function registerUndoHandlers(io, socket) {
       for (const recurrence of recurrences) broadcast(io, room, 'expense-recurrence-created', recurrence)
     } else if (entry.kind === 'expense-recurrence') {
       broadcast(io, room, 'expense-recurrence-created', restoreRecurrence(entry.recurrence))
+    } else if (entry.kind === 'file') {
+      broadcast(io, room, 'file-created', restoreFile(entry.file))
     } else if (entry.kind === 'menu') {
       const { menu, meals, reactivated } = restoreMenu(entry.deleted)
       broadcast(io, room, 'menu-created', { menu, meals })

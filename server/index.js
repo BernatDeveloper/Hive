@@ -10,6 +10,7 @@ import { startCleanupScheduler } from './services/cleanup.js'
 import { startReminderScheduler } from './services/reminders.js'
 import { startBackupScheduler } from './services/backup.js'
 import { startRecurringScheduler } from './services/recurringExpenses.js'
+import { startFileSweeper } from './services/fileStore.js'
 import { logger } from './lib/logger.js'
 import { createCrashHandler } from './lib/crash.js'
 
@@ -25,6 +26,7 @@ initDb()
 const app = createApp()
 const httpServer = createServer(app)
 const io = createIo(httpServer)
+app.locals.io = io
 
 registerSocketHandlers(io)
 
@@ -32,6 +34,7 @@ startCleanupScheduler()
 startReminderScheduler()
 startBackupScheduler()
 startRecurringScheduler(io)
+startFileSweeper()
 
 httpServer.listen(config.port, '0.0.0.0', () => {
   logger.info(`Server running on port ${config.port}`)

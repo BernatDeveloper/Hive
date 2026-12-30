@@ -1,7 +1,7 @@
 import {
   BAD_CREDENTIALS, createRoom, verifyRoomAccess, hasPasswordHash, replacePasswordHash, getRoom, createSession, useSession, deleteSession, deletePushSubscription, updateRoomStyle, updateRoomTimezone, roomExists, countRooms,
   getEvents, getLists, getListItems, getNotes, getBookmarks, getExpenses, getExpensePeople, getExpenseAccounts, getRecurrences,
-  getMenus, getMenuMeals, getActiveMenuId,
+  getMenus, getMenuMeals, getActiveMenuId, getFiles,
 } from '../db/index.js'
 import { hashPassword } from '../auth/password.js'
 import { logger } from '../lib/logger.js'
@@ -143,6 +143,7 @@ export function registerRoomHandlers(io, socket) {
       menus: getMenus(name),
       menuMeals: getMenuMeals(name),
       activeMenuId: getActiveMenuId(name),
+      files: getFiles(name),
       ...(sessionToken && { session_token: sessionToken }),
     })
     emitPresence(io, name) // el socket ya está en la room → cuenta correcta

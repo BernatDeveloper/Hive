@@ -15,6 +15,7 @@ export async function startTestServer() {
   const app = createApp()
   const httpServer = createServer(app)
   const io = createIo(httpServer)
+  app.locals.io = io
   registerSocketHandlers(io)
   await new Promise(resolve => httpServer.listen(0, '127.0.0.1', resolve))
   const { port } = httpServer.address()

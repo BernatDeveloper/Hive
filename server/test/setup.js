@@ -17,6 +17,8 @@ process.env.LOG_LEVEL = 'error'  // silencio en la salida de los tests
 const dbPath = process.env.DB_PATH ||= join(tmpdir(), `hive-test-${process.pid}-${Date.now()}.db`)
 const backupDir = process.env.BACKUP_DIR ||= join(tmpdir(), `hive-test-backups-${process.pid}-${Date.now()}`)
 
+const filesDir = process.env.FILES_DIR ||= join(tmpdir(), `hive-test-files-${process.pid}-${Date.now()}`)
+
 // Borra la DB temporal (y sus sidecars WAL) y la carpeta de backups al
 // terminar el worker de test.
 process.on('exit', () => {
@@ -24,4 +26,5 @@ process.on('exit', () => {
     try { rmSync(dbPath + suffix) } catch { /* no existía */ }
   }
   try { rmSync(backupDir, { recursive: true, force: true }) } catch { /* no existía */ }
+  try { rmSync(filesDir, { recursive: true, force: true }) } catch { /* no existía */ }
 })
